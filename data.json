@@ -3552,71 +3552,71 @@
  ],
  "checklist": [
   {
-   "id": "focus-sd-quota",
-   "topic": "sd-quota",
+   "id": "focus-hm-cx",
+   "topic": "hm-cx",
    "view": "focus",
    "number": 1,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-billing",
-   "topic": "sd-billing",
+   "id": "focus-bq",
+   "topic": "bq",
    "view": "focus",
    "number": 2,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-job-scheduler",
-   "topic": "sd-job-scheduler",
-   "view": "focus",
-   "number": 3,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-queue",
-   "topic": "sd-queue",
-   "view": "focus",
-   "number": 4,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-audit-log",
-   "topic": "sd-audit-log",
-   "view": "focus",
-   "number": 5,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-metrics",
-   "topic": "sd-metrics",
-   "view": "focus",
-   "number": 6,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-webhook",
-   "topic": "sd-webhook",
-   "view": "focus",
-   "number": 7,
    "originLabel": "优先"
   },
   {
    "id": "focus-hm-billing",
    "topic": "hm-billing",
    "view": "focus",
+   "number": 3,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-quota",
+   "topic": "sd-quota",
+   "view": "focus",
+   "number": 4,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-billing",
+   "topic": "sd-billing",
+   "view": "focus",
+   "number": 5,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-job-scheduler",
+   "topic": "sd-job-scheduler",
+   "view": "focus",
+   "number": 6,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-queue",
+   "topic": "sd-queue",
+   "view": "focus",
+   "number": 7,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "focus",
    "number": 8,
    "originLabel": "优先"
   },
   {
-   "id": "focus-hm-cx",
-   "topic": "hm-cx",
+   "id": "focus-sd-metrics",
+   "topic": "sd-metrics",
    "view": "focus",
    "number": 9,
    "originLabel": "优先"
   },
   {
-   "id": "focus-bq",
-   "topic": "bq",
+   "id": "focus-sd-webhook",
+   "topic": "sd-webhook",
    "view": "focus",
    "number": 10,
    "originLabel": "优先"
