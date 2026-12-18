@@ -21,7 +21,7 @@ function card(t,item){
 function setView(v){activeView=v;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));render()}
 function clearFilters(){ $('#query').value='';$('#round').value='';$('#evidence').value='';$('#only').checked=false }
 const help={
- focus:'你在 team match：Billing 组要加一轮 SD，Customer Experience 组是 HM 聊天。首选 CX 组：先准备 HM 聊天和 BQ；Billing 组作为备选，SD 卡片放在后面（组内专项、Quota、Job Scheduler、Queue、Audit Log、Metrics、Webhook）。其余都折叠在下面。',
+ focus:'已确定走 CX 组：先读懂组在做什么，再准备 HM 聊天和 BQ；两张 CX 专项设计卡是 HM 或组员可能顺口问的（按 JD 预测，不是面经）。Billing 和其他 SD 都折叠在下面。',
  phone:'全部 SD：组内专项在最前，然后按近一年一手篇数排序；只有题库收录的放最后。',
  onsite:'HM 聊天、BQ 和流程。',
  all:'全部主题，含 coding（这次大概率不考）。',
