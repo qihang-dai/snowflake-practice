@@ -904,7 +904,7 @@
   },
   {
    "id": "snowpark-primer",
-   "title": "Snowpark / Spark 快速补课（HM 提到的技术栈）",
+   "title": "Snowpark / Spark 背景（选看：SD 不会深挖，能用一两句话讲清即可）",
    "round": "System Design",
    "stage": "背景知识",
    "patterns": [
@@ -4015,99 +4015,99 @@
    "originLabel": "优先"
   },
   {
-   "id": "focus-snowpark-primer",
-   "topic": "snowpark-primer",
-   "view": "focus",
-   "number": 3,
-   "originLabel": "优先"
-  },
-  {
    "id": "focus-sd-data-load",
    "topic": "sd-data-load",
    "view": "focus",
-   "number": 4,
+   "number": 3,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-dag-orchestrator",
    "topic": "sd-dag-orchestrator",
    "view": "focus",
-   "number": 5,
+   "number": 4,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-job-scheduler",
    "topic": "sd-job-scheduler",
    "view": "focus",
-   "number": 6,
+   "number": 5,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-queue",
    "topic": "sd-queue",
    "view": "focus",
-   "number": 7,
+   "number": 6,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-metrics",
    "topic": "sd-metrics",
    "view": "focus",
-   "number": 8,
+   "number": 7,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-healthcheck",
    "topic": "sd-healthcheck",
    "view": "focus",
-   "number": 9,
+   "number": 8,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-audit-log",
    "topic": "sd-audit-log",
    "view": "focus",
-   "number": 10,
+   "number": 9,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-quota",
    "topic": "sd-quota",
    "view": "focus",
-   "number": 11,
+   "number": 10,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-logging",
    "topic": "sd-logging",
    "view": "focus",
-   "number": 12,
+   "number": 11,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-open",
    "topic": "sd-open",
    "view": "focus",
-   "number": 13,
+   "number": 12,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-webhook",
    "topic": "sd-webhook",
    "view": "focus",
-   "number": 14,
+   "number": 13,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-crawler",
    "topic": "sd-crawler",
    "view": "focus",
-   "number": 15,
+   "number": 14,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-skills",
    "topic": "sd-skills",
+   "view": "focus",
+   "number": 15,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-snowpark-primer",
+   "topic": "snowpark-primer",
    "view": "focus",
    "number": 16,
    "originLabel": "优先"

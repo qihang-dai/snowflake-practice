@@ -21,7 +21,7 @@ function card(t,item){
 function setView(v){activeView=v;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));render()}
 function clearFilters(){ $('#query').value='';$('#round').value='';$('#evidence').value='';$('#only').checked=false }
 const help={
- focus:'CX 组接下来两轮，肯定有 SD，而且组里主要做数据管道（ingestion、自动化、Snowpark）。顺序：答题框架 → CX 专项管道设计 → Snowpark 补课 → 真实考过的 pipeline 相关题（S3 加载、Job Scheduler / DAG、Queue、Metrics）→ 其他真实 SD。HM / BQ 在“HM / BQ / 流程”标签里。',
+ focus:'CX 组接下来两轮，肯定有 SD，而且组里主要做数据管道（ingestion、自动化、Snowpark）。顺序：答题框架 → CX 专项管道设计 → 真实考过的 pipeline 相关题（S3 加载、Job Scheduler / DAG、Queue、Metrics）→ 其他真实 SD；Snowpark / Spark 背景放在最后，选看。HM / BQ 在“HM / BQ / 流程”标签里。',
  phone:'全部 SD：组内专项在最前，然后按近一年一手篇数排序；只有题库收录的放最后。',
  onsite:'HM 聊天、BQ 和流程。',
  all:'全部主题，含 coding（这次大概率不考）。',
