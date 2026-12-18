@@ -8,9 +8,9 @@
   "sd_recent_threads": 22,
   "source_count": 107,
   "in_scope_count": 62,
-  "topic_count": 34,
-  "focus_count": 16,
-  "phone_count": 21,
+  "topic_count": 37,
+  "focus_count": 17,
+  "phone_count": 25,
   "onsite_count": 5,
   "privacy": "仅原创摘要和链接；不发布积分区原文、完整样例、评论或账号信息。"
  },
@@ -756,7 +756,7 @@
     "幂等 / exactly-once 加载",
     "失败重试"
    ],
-   "summary": "2026-10 电面 SD：设计一个 load data 的系统，source 是 S3，destination 是数据库（类似 Snowflake 自己的 COPY / Snowpipe）。原帖只写了题目。",
+   "summary": "2026-10 电面 SD：设计一个 load data 的系统，source 是 S3，destination 是数据库（类似 Snowflake 自己的 COPY / Snowpipe）。原帖只写了题目。这是近一年真实考题里和 CX 组 pipeline 工作最接近的一道，重点练。",
    "drill": "讲：新文件怎么发现（S3 事件通知 vs 定期列目录）、记录每个文件的加载状态防止重复加载（文件名 + etag 作为幂等键）、大文件切分并行加载、格式解析和错误行处理、事务提交（一个文件要么全进要么全不进）、限流保护目标数据库、监控和重放。",
    "links": [
     {
@@ -822,6 +822,207 @@
    "evidence": "recent",
    "count": 1,
    "latest": "2026-11-04"
+  },
+  {
+   "id": "sd-telemetry-pipeline",
+   "title": "CX 组专项：客户遥测 ingestion → Snowpark 转换 → DDM 数据底座 → 自动化检查",
+   "round": "System Design",
+   "stage": "CX 两轮面试（预测，最可能）",
+   "patterns": [
+    "ingestion",
+    "批 vs 流",
+    "幂等 / 去重",
+    "增量 + 回填",
+    "schema 演进",
+    "数据质量",
+    "治理 / 权限"
+   ],
+   "summary": "按 HM 聊天的描述（大量 data pipeline、ingestion、automation，用 Snowpark 跑类似 Spark 的处理）整理的预测题，不是面经：设计一个管道，把成千上万个客户账号的遥测（查询历史、warehouse 计量、登录 / 权限事件、报错）和内部来源（工单、CRM）持续灌进来，清洗、关联成统一的、受治理的数据模型（DDM），上面跑 HealthCheck 之类的自动检查和分析，输出给 SE / TAM / 客户。",
+   "drill": "分层讲：①来源和接入：文件批量（S3 → Snowpipe / COPY）、事件流（Kafka / Snowpipe Streaming）、API 拉取（限流、分页、断点续传）；每条数据带来源、批次 ID、事件时间、接入时间。②原始层（raw / bronze）只追加、保留原样，方便重放。③转换层（Snowpark DataFrame 或 Dynamic Tables）：去重（业务键 + 事件 ID）、标准化、关联账号维表，按 event time 增量处理，迟到数据用 watermark 或重算最近 N 天的分区。④服务层（DDM）：统一实体（account、warehouse、user），定义清楚口径；行级权限 / 脱敏（客户数据敏感）。⑤编排：Tasks / Airflow 式 DAG，每步幂等（MERGE 而不是 INSERT），失败只重跑失败的分区，支持按日期回填。⑥数据质量：行数 / 空值 / 新鲜度检查，不合格就阻断下游并告警；schema 变更（新增列兼容、破坏性变更走版本）。⑦规模和成本：按账号 / 日期分区和聚簇，warehouse 大小按负载调，增量而不是全量。⑧可观测：每个管道的延迟、新鲜度、失败率看板（你在 CX Automation 做过的按平台拆指标，在这里就是按来源 / 按账号拆）。",
+   "links": [
+    {
+     "title": "Snowflake 文档 · Snowpipe",
+     "url": "https://docs.snowflake.com/en/user-guide/data-load-snowpipe-intro",
+     "note": "文件自动加载"
+    },
+    {
+     "title": "Snowflake 文档 · Snowpipe Streaming",
+     "url": "https://docs.snowflake.com/en/user-guide/snowpipe-streaming/data-load-snowpipe-streaming-overview",
+     "note": "行级流式写入"
+    },
+    {
+     "title": "Snowflake 文档 · Dynamic tables",
+     "url": "https://docs.snowflake.com/en/user-guide/dynamic-tables-intro",
+     "note": "声明式增量转换"
+    },
+    {
+     "title": "Snowflake 文档 · Streams + Tasks",
+     "url": "https://docs.snowflake.com/en/user-guide/streams-intro",
+     "note": "增量变化（CDC）+ 定时任务"
+    },
+    {
+     "title": "Hello Interview · Ad Click Aggregator",
+     "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/ad-click-aggregator",
+     "note": "最接近的通用题：事件流聚合、批量对账、幂等"
+    },
+    {
+     "title": "Hello Interview · Change Data Capture（deep dive）",
+     "url": "https://www.hellointerview.com/learn/system-design/deep-dives/change-data-capture",
+     "note": ""
+    },
+    {
+     "title": "Hello Interview · Flink（deep dive）",
+     "url": "https://www.hellointerview.com/learn/system-design/deep-dives/flink",
+     "note": "流处理、窗口、watermark"
+    }
+   ],
+   "follow": "自己准备的追问（不是面经）：同一批文件被投递两次怎么办？上游 schema 加了一列 / 改了类型？某个大客户数据量是别人的 1000 倍？昨天的转换逻辑有 bug，要重算过去 90 天怎么做、成本多少？下游 HealthCheck 读到半成品数据怎么办（原子发布 / 快照）？客户数据权限怎么隔离？",
+   "sources": [
+    {
+     "id": "1194207",
+     "kind": "1p3a",
+     "date": "2026-10-23",
+     "url": "https://www.1point3acres.com/bbs/thread-1194207-1-1.html",
+     "title": "雪花全套：load data 系统，S3 → 数据库（最接近的真实考题）",
+     "track": "SWE",
+     "stage": "电面 SD"
+    }
+   ],
+   "match": "练习扩展（按 HM 描述整理）",
+   "evidence": "team",
+   "count": 1,
+   "latest": "2026-10-23",
+   "team": "cx",
+   "ask": [
+    "数据来源有哪些？批量文件、事件流还是 API？",
+    "新鲜度要求：小时级还是分钟级？",
+    "数据量：多少账号、每天多少行 / 多少 GB？",
+    "下游谁用、怎么用（看板、规则检查、ML、客户直接查）？",
+    "数据错了能接受多久？需要回填 / 重算吗？",
+    "有没有敏感数据（PII、客户查询内容）？权限怎么控？"
+   ]
+  },
+  {
+   "id": "snowpark-primer",
+   "title": "Snowpark / Spark 快速补课（HM 提到的技术栈）",
+   "round": "System Design",
+   "stage": "背景知识",
+   "patterns": [
+    "DataFrame",
+    "lazy evaluation",
+    "分区 / shuffle",
+    "Streams / Tasks / Dynamic Tables"
+   ],
+   "summary": "Snowpark 是 Snowflake 的数据处理框架：用 Python / Java / Scala 写 DataFrame 代码（select、filter、join、group_by），代码被翻译成 SQL 在 Snowflake 的 warehouse 里执行，不用另搭 Spark 集群、数据不出 Snowflake；也能写 UDF / 存储过程跑任意 Python。Snowpark Connect 让现有 Spark 代码直接跑在 Snowflake 上。配套的自动化：Snowpipe（文件自动加载）、Streams（表的增量变化，类似 CDC）、Tasks（定时 / DAG 任务）、Dynamic Tables（声明 SQL，系统自动增量刷新）。简历上没有 Spark，这张卡是补缺口。",
+   "drill": "必须能讲清的概念：①lazy evaluation：DataFrame 操作先建计划，遇到 collect / write 才执行，所以能整体优化；②分区和 shuffle：join / group by 要按 key 重新分布数据，是最贵的步骤，数据倾斜（某个 key 特别大）会拖慢整个任务，解法有加盐、广播小表；③批处理增量化：只处理新分区 / 用 Stream 拿变化、MERGE 写入保证幂等；④Snowflake 和 Spark 的区别：存算分离、warehouse 按秒计费自动挂起、微分区自动管理（不用自己调文件大小）。动手：用 Snowpark Python 写一个“原始表 → 转换 → 结果表”，再用 Task 定时跑（可以拿你 Census Chat Agent 那个 Snowflake 账号试）。",
+   "links": [
+    {
+     "title": "Snowflake 文档 · Snowpark Developer Guide for Python",
+     "url": "https://docs.snowflake.com/en/developer-guide/snowpark/python/index",
+     "note": "先看 DataFrame 部分"
+    },
+    {
+     "title": "Snowflake 文档 · Snowpark Connect for Apache Spark",
+     "url": "https://docs.snowflake.com/en/developer-guide/snowpark-connect/snowpark-connect-overview",
+     "note": "HM 说的“像 Spark 跑在 Snowpark 里”很可能指这个"
+    },
+    {
+     "title": "Snowflake 文档 · Introduction to tasks",
+     "url": "https://docs.snowflake.com/en/user-guide/tasks-intro",
+     "note": ""
+    },
+    {
+     "title": "Snowflake 文档 · Introduction to streams",
+     "url": "https://docs.snowflake.com/en/user-guide/streams-intro",
+     "note": ""
+    },
+    {
+     "title": "Snowflake 文档 · Dynamic tables",
+     "url": "https://docs.snowflake.com/en/user-guide/dynamic-tables-intro",
+     "note": ""
+    }
+   ],
+   "follow": "",
+   "sources": [],
+   "match": "背景知识",
+   "evidence": "team",
+   "count": 0,
+   "latest": null,
+   "team": "cx"
+  },
+  {
+   "id": "sd-dag-orchestrator",
+   "title": "数据管道编排：DAG 依赖、失败重跑、回填、SLA（Job Scheduler 的 pipeline 版）",
+   "round": "System Design",
+   "stage": "SD（预测 + 高频题延伸）",
+   "patterns": [
+    "DAG",
+    "幂等任务",
+    "分区级重跑",
+    "回填",
+    "SLA 告警"
+   ],
+   "summary": "Job Scheduler 是近一年 Snowflake 报告最多的 SD（5 篇），而 CX 组做的是 pipeline 自动化，所以很可能被问到带依赖的版本：像 Airflow / Snowflake Tasks DAG 那样，管理成百上千个有依赖关系的数据任务，按时间分区运行，支持失败重试、只重跑失败的部分、按日期回填、超时和 SLA 告警。",
+   "drill": "在 Job Scheduler 标准答案上加：①DAG 模型：任务 + 依赖边 + 每次运行的分区（比如日期）；一个任务实例 = (task, partition)。②调度：上游分区完成才触发下游（事件驱动 vs 轮询）。③幂等：每个任务对同一分区重跑结果一致（覆盖写 / MERGE），这样重试和回填才安全。④回填：对一段日期批量生成实例，限并发，避免压垮 warehouse。⑤失败：重试 + 退避，超过次数标失败并阻断下游、告警；支持从失败点继续。⑥SLA：预期完成时间没完成就告警，关键路径分析。⑦状态存储和调度器高可用（和 Job Scheduler 卡一样）。",
+   "links": [
+    {
+     "title": "Hello Interview · Job Scheduler",
+     "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/job-scheduler",
+     "note": "先过标准答案"
+    },
+    {
+     "title": "Snowflake 文档 · Introduction to tasks",
+     "url": "https://docs.snowflake.com/en/user-guide/tasks-intro",
+     "note": "Snowflake 自己的任务 DAG"
+    },
+    {
+     "title": "Hello Interview · Temporal（deep dive）",
+     "url": "https://www.hellointerview.com/learn/system-design/deep-dives/temporal",
+     "note": "可靠工作流"
+    }
+   ],
+   "follow": "",
+   "sources": [
+    {
+     "id": "1185785",
+     "kind": "1p3a",
+     "date": "2026-08-10",
+     "url": "https://www.1point3acres.com/bbs/thread-1185785-1-1.html",
+     "title": "雪花全套：Job scheduler",
+     "track": "SWE",
+     "stage": "电面 SD"
+    },
+    {
+     "id": "1184797",
+     "kind": "1p3a",
+     "date": "2026-08-01",
+     "url": "https://www.1point3acres.com/bbs/thread-1184797-1-1.html",
+     "title": "雪花 onsite 挂经：标准答案没亮点",
+     "track": "SWE",
+     "stage": "Onsite SD"
+    },
+    {
+     "id": "1173789",
+     "kind": "1p3a",
+     "date": "2026-04-20",
+     "url": "https://www.1point3acres.com/bbs/thread-1173789-1-1.html",
+     "title": "雪花 梯批诶斯 2轮背靠背：cron / pause / resume",
+     "track": "SWE（SQL 组，老年 TPS）",
+     "stage": "电面 SD"
+    }
+   ],
+   "match": "高频题 + pipeline 延伸",
+   "evidence": "recent",
+   "count": 3,
+   "latest": "2026-08-10",
+   "team": "cx",
+   "ask": [
+    "任务之间有依赖吗？依赖是同一时间分区还是跨分区？",
+    "多少任务、多少次运行 / 天？",
+    "失败后要自动重试还是人工介入？下游要不要等？",
+    "需要回填历史吗？回填和日常任务抢资源怎么办？",
+    "有 SLA 吗？"
+   ]
   },
   {
    "id": "sd-framework",
@@ -2482,7 +2683,8 @@
    "track": "SWE",
    "stage": "电面 SD",
    "topics": [
-    "sd-data-load"
+    "sd-data-load",
+    "sd-telemetry-pipeline"
    ],
    "inScope": true,
    "note": ""
@@ -2824,6 +3026,7 @@
    "stage": "电面 SD",
    "topics": [
     "sd-job-scheduler",
+    "sd-dag-orchestrator",
     "bq",
     "c-rate"
    ],
@@ -2878,6 +3081,7 @@
    "stage": "Onsite SD",
    "topics": [
     "sd-job-scheduler",
+    "sd-dag-orchestrator",
     "sd-framework",
     "bq"
    ],
@@ -3259,7 +3463,8 @@
    "track": "SWE（SQL 组，老年 TPS）",
    "stage": "电面 SD",
    "topics": [
-    "sd-job-scheduler"
+    "sd-job-scheduler",
+    "sd-dag-orchestrator"
    ],
    "inScope": true,
    "note": ""
@@ -3756,115 +3961,122 @@
  ],
  "checklist": [
   {
-   "id": "focus-cx-product",
-   "topic": "cx-product",
+   "id": "focus-sd-framework",
+   "topic": "sd-framework",
    "view": "focus",
    "number": 1,
    "originLabel": "优先"
   },
   {
-   "id": "focus-hm-cx",
-   "topic": "hm-cx",
+   "id": "focus-sd-telemetry-pipeline",
+   "topic": "sd-telemetry-pipeline",
    "view": "focus",
    "number": 2,
    "originLabel": "优先"
   },
   {
-   "id": "focus-bq",
-   "topic": "bq",
+   "id": "focus-snowpark-primer",
+   "topic": "snowpark-primer",
    "view": "focus",
    "number": 3,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-framework",
-   "topic": "sd-framework",
-   "view": "focus",
-   "number": 4,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-healthcheck",
-   "topic": "sd-healthcheck",
-   "view": "focus",
-   "number": 5,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-skills",
-   "topic": "sd-skills",
-   "view": "focus",
-   "number": 6,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-job-scheduler",
-   "topic": "sd-job-scheduler",
-   "view": "focus",
-   "number": 7,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-quota",
-   "topic": "sd-quota",
-   "view": "focus",
-   "number": 8,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-queue",
-   "topic": "sd-queue",
-   "view": "focus",
-   "number": 9,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-open",
-   "topic": "sd-open",
-   "view": "focus",
-   "number": 10,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-audit-log",
-   "topic": "sd-audit-log",
-   "view": "focus",
-   "number": 11,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-webhook",
-   "topic": "sd-webhook",
-   "view": "focus",
-   "number": 12,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-crawler",
-   "topic": "sd-crawler",
-   "view": "focus",
-   "number": 13,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-logging",
-   "topic": "sd-logging",
-   "view": "focus",
-   "number": 14,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-data-load",
    "topic": "sd-data-load",
    "view": "focus",
-   "number": 15,
+   "number": 4,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-dag-orchestrator",
+   "topic": "sd-dag-orchestrator",
+   "view": "focus",
+   "number": 5,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-job-scheduler",
+   "topic": "sd-job-scheduler",
+   "view": "focus",
+   "number": 6,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-queue",
+   "topic": "sd-queue",
+   "view": "focus",
+   "number": 7,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-metrics",
    "topic": "sd-metrics",
    "view": "focus",
+   "number": 8,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-healthcheck",
+   "topic": "sd-healthcheck",
+   "view": "focus",
+   "number": 9,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "focus",
+   "number": 10,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-quota",
+   "topic": "sd-quota",
+   "view": "focus",
+   "number": 11,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-logging",
+   "topic": "sd-logging",
+   "view": "focus",
+   "number": 12,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-open",
+   "topic": "sd-open",
+   "view": "focus",
+   "number": 13,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-webhook",
+   "topic": "sd-webhook",
+   "view": "focus",
+   "number": 14,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-crawler",
+   "topic": "sd-crawler",
+   "view": "focus",
+   "number": 15,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-skills",
+   "topic": "sd-skills",
+   "view": "focus",
    "number": 16,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-cx-product",
+   "topic": "cx-product",
+   "view": "focus",
+   "number": 17,
    "originLabel": "优先"
   },
   {
@@ -3875,143 +4087,171 @@
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-healthcheck",
-   "topic": "sd-healthcheck",
+   "id": "phone-sd-telemetry-pipeline",
+   "topic": "sd-telemetry-pipeline",
    "view": "phone",
    "number": 2,
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-skills",
-   "topic": "sd-skills",
+   "id": "phone-snowpark-primer",
+   "topic": "snowpark-primer",
    "view": "phone",
    "number": 3,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-quota",
-   "topic": "sd-quota",
-   "view": "phone",
-   "number": 4,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-billing",
-   "topic": "sd-billing",
-   "view": "phone",
-   "number": 5,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-job-scheduler",
-   "topic": "sd-job-scheduler",
-   "view": "phone",
-   "number": 6,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-open",
-   "topic": "sd-open",
-   "view": "phone",
-   "number": 7,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-crawler",
-   "topic": "sd-crawler",
-   "view": "phone",
-   "number": 8,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-queue",
-   "topic": "sd-queue",
-   "view": "phone",
-   "number": 9,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-audit-log",
-   "topic": "sd-audit-log",
-   "view": "phone",
-   "number": 10,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-logging",
-   "topic": "sd-logging",
-   "view": "phone",
-   "number": 11,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-data-load",
    "topic": "sd-data-load",
    "view": "phone",
+   "number": 4,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-dag-orchestrator",
+   "topic": "sd-dag-orchestrator",
+   "view": "phone",
+   "number": 5,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-healthcheck",
+   "topic": "sd-healthcheck",
+   "view": "phone",
+   "number": 6,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-skills",
+   "topic": "sd-skills",
+   "view": "phone",
+   "number": 7,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-quota",
+   "topic": "sd-quota",
+   "view": "phone",
+   "number": 8,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-billing",
+   "topic": "sd-billing",
+   "view": "phone",
+   "number": 9,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-job-scheduler",
+   "topic": "sd-job-scheduler",
+   "view": "phone",
+   "number": 10,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-open",
+   "topic": "sd-open",
+   "view": "phone",
+   "number": 11,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-crawler",
+   "topic": "sd-crawler",
+   "view": "phone",
    "number": 12,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-queue",
+   "topic": "sd-queue",
+   "view": "phone",
+   "number": 13,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "phone",
+   "number": 14,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-logging",
+   "topic": "sd-logging",
+   "view": "phone",
+   "number": 15,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-data-load",
+   "topic": "sd-data-load",
+   "view": "phone",
+   "number": 16,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-tinyurl",
    "topic": "sd-tinyurl",
    "view": "phone",
-   "number": 13,
+   "number": 17,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-geo",
    "topic": "sd-geo",
    "view": "phone",
-   "number": 14,
+   "number": 18,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-notebook",
    "topic": "sd-notebook",
    "view": "phone",
-   "number": 15,
+   "number": 19,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-acl",
    "topic": "sd-acl",
    "view": "phone",
-   "number": 16,
+   "number": 20,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-kv-store",
    "topic": "sd-kv-store",
    "view": "phone",
-   "number": 17,
+   "number": 21,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-metrics",
    "topic": "sd-metrics",
    "view": "phone",
-   "number": 18,
+   "number": 22,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-webhook",
    "topic": "sd-webhook",
    "view": "phone",
-   "number": 19,
+   "number": 23,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-aicoding",
    "topic": "sd-aicoding",
    "view": "phone",
-   "number": 20,
+   "number": 24,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-catalog",
    "topic": "sd-catalog",
    "view": "phone",
-   "number": 21,
+   "number": 25,
    "originLabel": "SD"
   },
   {
