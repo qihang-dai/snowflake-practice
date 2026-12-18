@@ -940,6 +940,46 @@
      "title": "Snowflake 文档 · Dynamic tables",
      "url": "https://docs.snowflake.com/en/user-guide/dynamic-tables-intro",
      "note": ""
+    },
+    {
+     "title": "视频 · Apache Spark Architecture – EXPLAINED!",
+     "url": "https://www.youtube.com/watch?v=iXVIPQEGZ9Y",
+     "note": "先看：driver / executor / job / stage / task"
+    },
+    {
+     "title": "视频 · Apache Spark Core – Deep Dive – Proper Optimization（Daniel Tomes, Databricks）",
+     "url": "https://www.youtube.com/watch?v=daXEp4HmS-E",
+     "note": "核心：分区、shuffle、倾斜、join 策略"
+    },
+    {
+     "title": "视频 · Mastering Joins In Apache Spark",
+     "url": "https://www.youtube.com/watch?v=FfMoKQM6oLY",
+     "note": "broadcast / sort-merge join"
+    },
+    {
+     "title": "视频 · Spark Skewed Data Problem",
+     "url": "https://www.youtube.com/watch?v=3OqtUk980hY",
+     "note": "数据倾斜和加盐"
+    },
+    {
+     "title": "视频 · Designing Structured Streaming Pipelines（Tathagata Das）",
+     "url": "https://www.youtube.com/watch?v=obV0uE6-Bck",
+     "note": "流式管道怎么设计"
+    },
+    {
+     "title": "视频 · Introducing Snowpark Connect for Apache Spark",
+     "url": "https://www.youtube.com/watch?v=GJPrdAoJB7g",
+     "note": "Snowflake 官方"
+    },
+    {
+     "title": "动手 · Snowflake-Labs：Data Engineering with Snowpark Python",
+     "url": "https://github.com/Snowflake-Labs/sfguide-data-engineering-with-snowpark-python",
+     "note": "官方完整管道示例：加载 → Snowpark 转换 → Tasks 编排"
+    },
+    {
+     "title": "动手 · Tutorial: Get started with Snowpark Connect for Spark",
+     "url": "https://docs.snowflake.com/en/developer-guide/snowpark-connect/snowpark-connect-tutorial",
+     "note": ""
     }
    ],
    "follow": "",
