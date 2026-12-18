@@ -8,9 +8,9 @@
   "sd_recent_threads": 22,
   "source_count": 107,
   "in_scope_count": 62,
-  "topic_count": 33,
-  "focus_count": 6,
-  "phone_count": 20,
+  "topic_count": 34,
+  "focus_count": 16,
+  "phone_count": 21,
   "onsite_count": 5,
   "privacy": "仅原创摘要和链接；不发布积分区原文、完整样例、评论或账号信息。"
  },
@@ -822,6 +822,78 @@
    "evidence": "recent",
    "count": 1,
    "latest": "2026-11-04"
+  },
+  {
+   "id": "sd-framework",
+   "title": "Snowflake SD 答题框架（45–60 分钟怎么分配、他们看重什么）",
+   "round": "System Design",
+   "stage": "所有 SD 轮",
+   "patterns": [
+    "时间分配",
+    "失败场景",
+    "取舍"
+   ],
+   "summary": "从近一年面经里能看出的偏好：①题面常常模糊、是面试官自己编的实际问题，开头要花时间澄清（2026-05 REST 抽象层、token 客户端都是这样）；②非常看重 failure 和 scalability，“要很深刻地理解各种 failure / scalability”（2026-12 Quota 电面）、“断连 / 崩溃时怎么保证正确”（2026-08 Queue onsite）、面试官反复问“如果出现 XX 情况你怎么处理”（2025-07 Quota）；③标准答案不够，要讲出不一样的东西（2026-08 Job Scheduler 反馈“没亮点”）；④时间常常不够，有人只讲完 high level 就结束（2025-07 Quota），有人 deep dive 没讲完（2026-06 Audit Log）。",
+   "drill": "按 60 分钟：0–8 澄清功能和非功能需求（一致性、规模、延迟、失败语义）并写下来；8–12 API 和数据模型；12–25 high level 一张图，先简单能跑；25–50 deep dive 2–3 个点，至少一个是失败场景（崩溃、重试、重复、网络分区），一个是扩展（分片、热点）；50–55 总结取舍和还没做的。电面只有 45 分钟就压缩 high level，别丢失败场景。每个设计决策都说一句“没选 X，因为……”。",
+   "links": [
+    {
+     "title": "Hello Interview · System Design 入门",
+     "url": "https://www.hellointerview.com/learn/system-design/in-a-hurry/introduction",
+     "note": "框架复习"
+    }
+   ],
+   "follow": "",
+   "sources": [
+    {
+     "id": "1200676",
+     "kind": "1p3a",
+     "date": "2026-12-15",
+     "url": "https://www.1point3acres.com/bbs/thread-1200676-1-1.html",
+     "title": "❄️两轮店面分享：要深刻理解 failure / scalability",
+     "track": "SWE",
+     "stage": "电面 SD"
+    },
+    {
+     "id": "1185881",
+     "kind": "1p3a",
+     "date": "2026-08-11",
+     "url": "https://www.1point3acres.com/bbs/thread-1185881-1-1.html",
+     "title": "雪花 onsite 挂经：断连 / 崩溃时的正确性",
+     "track": "SWE",
+     "stage": "Onsite SD"
+    },
+    {
+     "id": "1184797",
+     "kind": "1p3a",
+     "date": "2026-08-01",
+     "url": "https://www.1point3acres.com/bbs/thread-1184797-1-1.html",
+     "title": "雪花 onsite 挂经：标准答案没亮点",
+     "track": "SWE",
+     "stage": "Onsite SD"
+    },
+    {
+     "id": "1181249",
+     "kind": "1p3a",
+     "date": "2026-06-25",
+     "url": "https://www.1point3acres.com/bbs/thread-1181249-1-1.html",
+     "title": "Snowflake Onsite 挂经：deep dive 没讲完",
+     "track": "SWE IC2 Mid",
+     "stage": "Onsite SD"
+    },
+    {
+     "id": "1137616",
+     "kind": "1p3a",
+     "date": "2025-07-19",
+     "url": "https://www.1point3acres.com/bbs/thread-1137616-1-1.html",
+     "title": "雪花SD面经（可用AI）：只讲完 high level",
+     "track": "SWE",
+     "stage": "SD"
+    }
+   ],
+   "match": "面经归纳",
+   "evidence": "recent",
+   "count": 4,
+   "latest": "2026-12-15"
   },
   {
    "id": "sd-kv-store",
@@ -2232,7 +2304,8 @@
    "track": "SWE",
    "stage": "电面 SD",
    "topics": [
-    "sd-quota"
+    "sd-quota",
+    "sd-framework"
    ],
    "inScope": true,
    "note": ""
@@ -2735,6 +2808,7 @@
    "stage": "Onsite SD",
    "topics": [
     "sd-queue",
+    "sd-framework",
     "bq"
    ],
    "inScope": true,
@@ -2804,6 +2878,7 @@
    "stage": "Onsite SD",
    "topics": [
     "sd-job-scheduler",
+    "sd-framework",
     "bq"
    ],
    "inScope": true,
@@ -2947,6 +3022,7 @@
    "stage": "Onsite SD",
    "topics": [
     "sd-audit-log",
+    "sd-framework",
     "bq"
    ],
    "inScope": true,
@@ -3554,7 +3630,8 @@
    "track": "SWE",
    "stage": "SD",
    "topics": [
-    "sd-quota"
+    "sd-quota",
+    "sd-framework"
    ],
    "inScope": false,
    "note": "窗口外，作为历史参考"
@@ -3700,164 +3777,241 @@
    "originLabel": "优先"
   },
   {
+   "id": "focus-sd-framework",
+   "topic": "sd-framework",
+   "view": "focus",
+   "number": 4,
+   "originLabel": "优先"
+  },
+  {
    "id": "focus-sd-healthcheck",
    "topic": "sd-healthcheck",
    "view": "focus",
-   "number": 4,
+   "number": 5,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-skills",
    "topic": "sd-skills",
    "view": "focus",
-   "number": 5,
+   "number": 6,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-aicoding",
-   "topic": "sd-aicoding",
+   "id": "focus-sd-job-scheduler",
+   "topic": "sd-job-scheduler",
    "view": "focus",
-   "number": 6,
+   "number": 7,
    "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-quota",
+   "topic": "sd-quota",
+   "view": "focus",
+   "number": 8,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-queue",
+   "topic": "sd-queue",
+   "view": "focus",
+   "number": 9,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-open",
+   "topic": "sd-open",
+   "view": "focus",
+   "number": 10,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "focus",
+   "number": 11,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-webhook",
+   "topic": "sd-webhook",
+   "view": "focus",
+   "number": 12,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-crawler",
+   "topic": "sd-crawler",
+   "view": "focus",
+   "number": 13,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-logging",
+   "topic": "sd-logging",
+   "view": "focus",
+   "number": 14,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-data-load",
+   "topic": "sd-data-load",
+   "view": "focus",
+   "number": 15,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-metrics",
+   "topic": "sd-metrics",
+   "view": "focus",
+   "number": 16,
+   "originLabel": "优先"
+  },
+  {
+   "id": "phone-sd-framework",
+   "topic": "sd-framework",
+   "view": "phone",
+   "number": 1,
+   "originLabel": "SD"
   },
   {
    "id": "phone-sd-healthcheck",
    "topic": "sd-healthcheck",
    "view": "phone",
-   "number": 1,
+   "number": 2,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-skills",
    "topic": "sd-skills",
    "view": "phone",
-   "number": 2,
+   "number": 3,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-quota",
    "topic": "sd-quota",
    "view": "phone",
-   "number": 3,
+   "number": 4,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-billing",
    "topic": "sd-billing",
    "view": "phone",
-   "number": 4,
+   "number": 5,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-job-scheduler",
    "topic": "sd-job-scheduler",
    "view": "phone",
-   "number": 5,
+   "number": 6,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-open",
    "topic": "sd-open",
    "view": "phone",
-   "number": 6,
+   "number": 7,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-crawler",
    "topic": "sd-crawler",
    "view": "phone",
-   "number": 7,
+   "number": 8,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-queue",
    "topic": "sd-queue",
    "view": "phone",
-   "number": 8,
+   "number": 9,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-audit-log",
    "topic": "sd-audit-log",
    "view": "phone",
-   "number": 9,
+   "number": 10,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-logging",
    "topic": "sd-logging",
    "view": "phone",
-   "number": 10,
+   "number": 11,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-data-load",
    "topic": "sd-data-load",
    "view": "phone",
-   "number": 11,
+   "number": 12,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-tinyurl",
    "topic": "sd-tinyurl",
    "view": "phone",
-   "number": 12,
+   "number": 13,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-geo",
    "topic": "sd-geo",
    "view": "phone",
-   "number": 13,
+   "number": 14,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-notebook",
    "topic": "sd-notebook",
    "view": "phone",
-   "number": 14,
+   "number": 15,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-acl",
    "topic": "sd-acl",
    "view": "phone",
-   "number": 15,
+   "number": 16,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-kv-store",
    "topic": "sd-kv-store",
    "view": "phone",
-   "number": 16,
+   "number": 17,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-metrics",
    "topic": "sd-metrics",
    "view": "phone",
-   "number": 17,
+   "number": 18,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-webhook",
    "topic": "sd-webhook",
    "view": "phone",
-   "number": 18,
+   "number": 19,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-aicoding",
    "topic": "sd-aicoding",
    "view": "phone",
-   "number": 19,
+   "number": 20,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-catalog",
    "topic": "sd-catalog",
    "view": "phone",
-   "number": 20,
+   "number": 21,
    "originLabel": "SD"
   },
   {
