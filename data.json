@@ -8,10 +8,10 @@
   "sd_recent_threads": 22,
   "source_count": 107,
   "in_scope_count": 62,
-  "topic_count": 37,
-  "focus_count": 17,
-  "phone_count": 25,
-  "onsite_count": 5,
+  "topic_count": 39,
+  "focus_count": 20,
+  "phone_count": 26,
+  "onsite_count": 6,
   "privacy": "仅原创摘要和链接；不发布积分区原文、完整样例、评论或账号信息。"
  },
  "topics": [
@@ -1063,6 +1063,126 @@
     "需要回填历史吗？回填和日常任务抢资源怎么办？",
     "有 SLA 吗？"
    ]
+  },
+  {
+   "id": "sd-official",
+   "title": "官方 prep guide 怎么说 SD + 它推荐的练习题",
+   "round": "System Design",
+   "stage": "Panel SD（官方）",
+   "patterns": [
+    "官方要求",
+    "消息系统",
+    "全球视频分发",
+    "搜索"
+   ],
+   "summary": "HR 发的 Snowflake Engineering Interview Guide：SD 1 小时，“模拟组里真实的设计场景，从一个有点模糊的问题开始，一起写一份 design doc”；面试官是你的设计伙伴；考的是“如何构建支撑最终用户产品或服务的大规模系统”，boxes and arrows；问题开放、没有固定结构（故意的）；会考虑级别和年限；问对问题很加分。SD tips 附件要求：主动推动讨论；澄清功能和非功能需求（用户数、QPS）；说明假设；边画图边讲；给方案也给备选和优缺点；聚焦架构和清楚的 API；找瓶颈和单点故障；讲组件之间怎么交互；能应对需求变化。要考虑的概念：Performance、Security、Scalability、Availability、Reliability、Consistency、Usability、Latency。白板：CoderPad（带 Excalidraw）或 Zoom whiteboard。附件推荐的练习题：消息系统、全球视频分发系统、Google 搜索，每道试着 30 分钟内在纸上答完。",
+   "drill": "官方说“end user product or service”，所以别只准备数据管道；经典产品题（消息、视频、搜索）也要能讲。练法：先在 CoderPad 的 Excalidraw 里画一次，熟悉工具；每道题最后专门留 3 分钟过一遍那 8 个概念（尤其单点故障、安全）。",
+   "links": [
+    {
+     "title": "官方视频 · How to Ace Your System Design Interview",
+     "url": "https://www.youtube.com/watch?v=fhUhqZJsp_o",
+     "note": "prep guide 里的链接"
+    },
+    {
+     "title": "Hello Interview · WhatsApp（消息系统）",
+     "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/whatsapp",
+     "note": "官方推荐题 1"
+    },
+    {
+     "title": "Hello Interview · YouTube（视频分发）",
+     "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/youtube",
+     "note": "官方推荐题 2"
+    },
+    {
+     "title": "Hello Interview · FB Post Search（搜索）",
+     "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-post-search",
+     "note": "官方推荐题 3 的近似"
+    },
+    {
+     "title": "System Design Primer",
+     "url": "https://github.com/donnemartin/system-design-primer",
+     "note": "prep guide 推荐：对照它标出自己会和不会的"
+    },
+    {
+     "title": "Excalidraw",
+     "url": "https://excalidraw.com/",
+     "note": "CoderPad 内置的白板，提前熟悉"
+    }
+   ],
+   "follow": "",
+   "sources": [],
+   "match": "官方 prep guide",
+   "evidence": "team",
+   "count": 0,
+   "latest": null
+  },
+  {
+   "id": "bq-values",
+   "title": "BQ：Snowflake 8 条价值观 + 官方点名的问题",
+   "round": "BQ",
+   "stage": "Panel BQ（官方）",
+   "patterns": [
+    "STAR",
+    "I vs we",
+    "价值观对应故事"
+   ],
+   "summary": "官方 guide：BQ 1 小时，用 STAR；准备几个能体现 Snowflake 价值观的真实项目；要能讲：为什么对 Snowflake 感兴趣、最 proud 的工作、怎么进入软件开发、你的优势；注意 “I” 和 “we”，多讲你自己负责和做成的部分。8 条价值观（Snowflake 行为准则原文）：Put Customers First、Integrity Always、Think Big、Be Excellent、Get It Done、Own It、Make Each Other the Best、Embrace Each Other's Differences。近一年面经里实际问过：最 proud 的项目、conflict、failure、最大困难、给现在的组一个建议、为什么跳槽、工作中怎么用 AI / 怎么验证 AI（见下方 BQ 卡的原帖）。",
+   "drill": "准备 5–6 个故事，每个对应 1–2 条价值观：①最 proud 的项目 → Own It / Get It Done；②为客户（或内部用户）解决真问题 → Put Customers First；③做了超出要求的事 / 大胆的方向 → Think Big；④冲突或 push back → Integrity Always / Embrace Each Other's Differences；⑤带人、帮队友、提升团队 → Make Each Other the Best；⑥失败和复盘 → Be Excellent。再备：为什么 Snowflake、为什么这个组、怎么用 AI 并验证结果。每个故事里至少一个数字，并且能被连追 5 层（AI 面试复盘帖的经验）。",
+   "links": [
+    {
+     "title": "Snowflake · Our values",
+     "url": "https://www.snowflake.com/company/#our-values",
+     "note": "prep guide 里的链接"
+    },
+    {
+     "title": "STAR 方法（prep guide 链接）",
+     "url": "http://www.rightattitudes.com/2008/07/15/star-technique-answer-interview-questions/",
+     "note": ""
+    }
+   ],
+   "follow": "",
+   "sources": [
+    {
+     "id": "1200265",
+     "kind": "1p3a",
+     "date": "2026-12-11",
+     "url": "https://www.1point3acres.com/bbs/thread-1200265-1-1.html",
+     "title": "Snowflake AI 面试复盘｜AI 面试官怎么把一个项目追问到底？：追问到底的方式",
+     "track": "SWE",
+     "stage": "AI 面试"
+    },
+    {
+     "id": "1189967",
+     "kind": "1p3a",
+     "date": "2026-09-17",
+     "url": "https://www.1point3acres.com/bbs/thread-1189967-1-1.html",
+     "title": "Snowflake IC1 onsite(AI coding)：很多 AI 相关问题",
+     "track": "SWE IC1",
+     "stage": "Onsite BQ"
+    },
+    {
+     "id": "1184797",
+     "kind": "1p3a",
+     "date": "2026-08-01",
+     "url": "https://www.1point3acres.com/bbs/thread-1184797-1-1.html",
+     "title": "雪花 onsite 挂经：proud、conflict、困难、给组的建议、为什么跳槽",
+     "track": "SWE",
+     "stage": "Onsite BQ"
+    },
+    {
+     "id": "1181249",
+     "kind": "1p3a",
+     "date": "2026-06-25",
+     "url": "https://www.1point3acres.com/bbs/thread-1181249-1-1.html",
+     "title": "Snowflake Onsite 挂经：proud、conflict、failure",
+     "track": "SWE IC2 Mid",
+     "stage": "Onsite BQ"
+    }
+   ],
+   "match": "官方 prep guide + 面经",
+   "evidence": "recent",
+   "count": 4,
+   "latest": "2026-12-11"
   },
   {
    "id": "sd-framework",
@@ -2556,10 +2676,11 @@
    "kind": "1p3a",
    "date": "2026-12-11",
    "url": "https://www.1point3acres.com/bbs/thread-1200265-1-1.html",
-   "title": "Snowflake AI 面试复盘｜AI 面试官怎么把一个项目追问到底？：4 道主问题追问 11 次：超出要求的项目、没用过的工具怎么做成项目",
+   "title": "Snowflake AI 面试复盘｜AI 面试官怎么把一个项目追问到底？：追问到底的方式",
    "track": "SWE",
    "stage": "AI 面试",
    "topics": [
+    "bq-values",
     "bq"
    ],
    "inScope": true,
@@ -2938,6 +3059,7 @@
    "topics": [
     "sd-job-scheduler",
     "sd-queue",
+    "bq-values",
     "sd-aicoding",
     "bq"
    ],
@@ -3122,6 +3244,7 @@
    "topics": [
     "sd-job-scheduler",
     "sd-dag-orchestrator",
+    "bq-values",
     "sd-framework",
     "bq"
    ],
@@ -3266,6 +3389,7 @@
    "stage": "Onsite SD",
    "topics": [
     "sd-audit-log",
+    "bq-values",
     "sd-framework",
     "bq"
    ],
@@ -4001,36 +4125,36 @@
  ],
  "checklist": [
   {
-   "id": "focus-sd-framework",
-   "topic": "sd-framework",
+   "id": "focus-sd-official",
+   "topic": "sd-official",
    "view": "focus",
    "number": 1,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-telemetry-pipeline",
-   "topic": "sd-telemetry-pipeline",
+   "id": "focus-sd-framework",
+   "topic": "sd-framework",
    "view": "focus",
    "number": 2,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-data-load",
-   "topic": "sd-data-load",
+   "id": "focus-sd-job-scheduler",
+   "topic": "sd-job-scheduler",
    "view": "focus",
    "number": 3,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-dag-orchestrator",
-   "topic": "sd-dag-orchestrator",
+   "id": "focus-sd-quota",
+   "topic": "sd-quota",
    "view": "focus",
    "number": 4,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-job-scheduler",
-   "topic": "sd-job-scheduler",
+   "id": "focus-sd-crawler",
+   "topic": "sd-crawler",
    "view": "focus",
    "number": 5,
    "originLabel": "优先"
@@ -4043,290 +4167,325 @@
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-metrics",
-   "topic": "sd-metrics",
+   "id": "focus-sd-open",
+   "topic": "sd-open",
    "view": "focus",
    "number": 7,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-healthcheck",
-   "topic": "sd-healthcheck",
+   "id": "focus-sd-kv-store",
+   "topic": "sd-kv-store",
    "view": "focus",
    "number": 8,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-audit-log",
-   "topic": "sd-audit-log",
+   "id": "focus-sd-geo",
+   "topic": "sd-geo",
    "view": "focus",
    "number": 9,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-quota",
-   "topic": "sd-quota",
-   "view": "focus",
-   "number": 10,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-logging",
-   "topic": "sd-logging",
-   "view": "focus",
-   "number": 11,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-open",
-   "topic": "sd-open",
-   "view": "focus",
-   "number": 12,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-webhook",
    "topic": "sd-webhook",
    "view": "focus",
+   "number": 10,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "focus",
+   "number": 11,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-logging",
+   "topic": "sd-logging",
+   "view": "focus",
+   "number": 12,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-data-load",
+   "topic": "sd-data-load",
+   "view": "focus",
    "number": 13,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-crawler",
-   "topic": "sd-crawler",
+   "id": "focus-sd-tinyurl",
+   "topic": "sd-tinyurl",
    "view": "focus",
    "number": 14,
    "originLabel": "优先"
   },
   {
-   "id": "focus-sd-skills",
-   "topic": "sd-skills",
+   "id": "focus-sd-notebook",
+   "topic": "sd-notebook",
    "view": "focus",
    "number": 15,
    "originLabel": "优先"
   },
   {
-   "id": "focus-snowpark-primer",
-   "topic": "snowpark-primer",
+   "id": "focus-sd-acl",
+   "topic": "sd-acl",
    "view": "focus",
    "number": 16,
    "originLabel": "优先"
   },
   {
-   "id": "focus-cx-product",
-   "topic": "cx-product",
+   "id": "focus-sd-telemetry-pipeline",
+   "topic": "sd-telemetry-pipeline",
    "view": "focus",
    "number": 17,
    "originLabel": "优先"
   },
   {
+   "id": "focus-sd-dag-orchestrator",
+   "topic": "sd-dag-orchestrator",
+   "view": "focus",
+   "number": 18,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-bq-values",
+   "topic": "bq-values",
+   "view": "focus",
+   "number": 19,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-bq",
+   "topic": "bq",
+   "view": "focus",
+   "number": 20,
+   "originLabel": "优先"
+  },
+  {
+   "id": "phone-sd-official",
+   "topic": "sd-official",
+   "view": "phone",
+   "number": 1,
+   "originLabel": "SD"
+  },
+  {
    "id": "phone-sd-framework",
    "topic": "sd-framework",
    "view": "phone",
-   "number": 1,
+   "number": 2,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-telemetry-pipeline",
    "topic": "sd-telemetry-pipeline",
    "view": "phone",
-   "number": 2,
+   "number": 3,
    "originLabel": "SD"
   },
   {
    "id": "phone-snowpark-primer",
    "topic": "snowpark-primer",
    "view": "phone",
-   "number": 3,
+   "number": 4,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-data-load",
    "topic": "sd-data-load",
    "view": "phone",
-   "number": 4,
+   "number": 5,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-dag-orchestrator",
    "topic": "sd-dag-orchestrator",
    "view": "phone",
-   "number": 5,
+   "number": 6,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-healthcheck",
    "topic": "sd-healthcheck",
    "view": "phone",
-   "number": 6,
+   "number": 7,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-skills",
    "topic": "sd-skills",
    "view": "phone",
-   "number": 7,
+   "number": 8,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-quota",
    "topic": "sd-quota",
    "view": "phone",
-   "number": 8,
+   "number": 9,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-billing",
    "topic": "sd-billing",
    "view": "phone",
-   "number": 9,
+   "number": 10,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-job-scheduler",
    "topic": "sd-job-scheduler",
    "view": "phone",
-   "number": 10,
+   "number": 11,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-open",
    "topic": "sd-open",
    "view": "phone",
-   "number": 11,
+   "number": 12,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-crawler",
    "topic": "sd-crawler",
    "view": "phone",
-   "number": 12,
+   "number": 13,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-queue",
    "topic": "sd-queue",
    "view": "phone",
-   "number": 13,
+   "number": 14,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-audit-log",
    "topic": "sd-audit-log",
    "view": "phone",
-   "number": 14,
+   "number": 15,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-logging",
    "topic": "sd-logging",
    "view": "phone",
-   "number": 15,
+   "number": 16,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-data-load",
    "topic": "sd-data-load",
    "view": "phone",
-   "number": 16,
+   "number": 17,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-tinyurl",
    "topic": "sd-tinyurl",
    "view": "phone",
-   "number": 17,
+   "number": 18,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-geo",
    "topic": "sd-geo",
    "view": "phone",
-   "number": 18,
+   "number": 19,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-notebook",
    "topic": "sd-notebook",
    "view": "phone",
-   "number": 19,
+   "number": 20,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-acl",
    "topic": "sd-acl",
    "view": "phone",
-   "number": 20,
+   "number": 21,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-kv-store",
    "topic": "sd-kv-store",
    "view": "phone",
-   "number": 21,
+   "number": 22,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-metrics",
    "topic": "sd-metrics",
    "view": "phone",
-   "number": 22,
+   "number": 23,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-webhook",
    "topic": "sd-webhook",
    "view": "phone",
-   "number": 23,
+   "number": 24,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-aicoding",
    "topic": "sd-aicoding",
    "view": "phone",
-   "number": 24,
+   "number": 25,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-catalog",
    "topic": "sd-catalog",
    "view": "phone",
-   "number": 25,
+   "number": 26,
    "originLabel": "SD"
   },
   {
-   "id": "onsite-cx-product",
-   "topic": "cx-product",
+   "id": "onsite-bq-values",
+   "topic": "bq-values",
    "view": "onsite",
    "number": 1,
-   "originLabel": "HM / BQ"
-  },
-  {
-   "id": "onsite-hm-cx",
-   "topic": "hm-cx",
-   "view": "onsite",
-   "number": 2,
    "originLabel": "HM / BQ"
   },
   {
    "id": "onsite-bq",
    "topic": "bq",
    "view": "onsite",
+   "number": 2,
+   "originLabel": "HM / BQ"
+  },
+  {
+   "id": "onsite-cx-product",
+   "topic": "cx-product",
+   "view": "onsite",
    "number": 3,
+   "originLabel": "HM / BQ"
+  },
+  {
+   "id": "onsite-hm-cx",
+   "topic": "hm-cx",
+   "view": "onsite",
+   "number": 4,
    "originLabel": "HM / BQ"
   },
   {
    "id": "onsite-loop",
    "topic": "loop",
    "view": "onsite",
-   "number": 4,
+   "number": 5,
    "originLabel": "HM / BQ"
   },
   {
    "id": "onsite-hm-billing",
    "topic": "hm-billing",
    "view": "onsite",
-   "number": 5,
+   "number": 6,
    "originLabel": "HM / BQ"
   }
  ]

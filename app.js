@@ -21,7 +21,7 @@ function card(t,item){
 function setView(v){activeView=v;document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));render()}
 function clearFilters(){ $('#query').value='';$('#round').value='';$('#evidence').value='';$('#only').checked=false }
 const help={
- focus:'CX 组接下来两轮，肯定有 SD，而且组里主要做数据管道（ingestion、自动化、Snowpark）。顺序：答题框架 → CX 专项管道设计 → 真实考过的 pipeline 相关题（S3 加载、Job Scheduler / DAG、Queue、Metrics）→ 其他真实 SD；Snowpark / Spark 背景放在最后，选看。HM / BQ 在“HM / BQ / 流程”标签里。',
+ focus:'CX 组接下来是标准的 SD + BQ（HR 给的是通用 prep guide）。顺序：官方要求 → 答题框架 → Snowflake 通用 SD 高频题（按近一年一手篇数：Job Scheduler 5 篇最多，其次 Quota、Crawler、Queue、开放式实际问题；KV / 地理搜索 / Webhook 等）→ 两道 CX 组 pipeline 加练 → BQ。其余折叠在下面。',
  phone:'全部 SD：组内专项在最前，然后按近一年一手篇数排序；只有题库收录的放最后。',
  onsite:'HM 聊天、BQ 和流程。',
  all:'全部主题，含 coding（这次大概率不考）。',
