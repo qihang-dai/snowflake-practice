@@ -9,8 +9,8 @@
   "source_count": 107,
   "in_scope_count": 62,
   "topic_count": 39,
-  "focus_count": 20,
-  "phone_count": 26,
+  "focus_count": 25,
+  "phone_count": 25,
   "onsite_count": 6,
   "privacy": "仅原创摘要和链接；不发布积分区原文、完整样例、评论或账号信息。"
  },
@@ -904,7 +904,7 @@
   },
   {
    "id": "snowpark-primer",
-   "title": "Snowpark / Spark 背景（选看：SD 不会深挖，能用一两句话讲清即可）",
+   "title": "Snowpark / Spark 背景（组里的技术栈；SD 不会深挖，能用一两句话讲清即可）",
    "round": "System Design",
    "stage": "背景知识",
    "patterns": [
@@ -4125,211 +4125,246 @@
  ],
  "checklist": [
   {
-   "id": "focus-sd-official",
-   "topic": "sd-official",
+   "id": "focus-cx-product",
+   "topic": "cx-product",
    "view": "focus",
    "number": 1,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-framework",
-   "topic": "sd-framework",
-   "view": "focus",
-   "number": 2,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-job-scheduler",
-   "topic": "sd-job-scheduler",
-   "view": "focus",
-   "number": 3,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-quota",
-   "topic": "sd-quota",
-   "view": "focus",
-   "number": 4,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-crawler",
-   "topic": "sd-crawler",
-   "view": "focus",
-   "number": 5,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-queue",
-   "topic": "sd-queue",
-   "view": "focus",
-   "number": 6,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-open",
-   "topic": "sd-open",
-   "view": "focus",
-   "number": 7,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-kv-store",
-   "topic": "sd-kv-store",
-   "view": "focus",
-   "number": 8,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-geo",
-   "topic": "sd-geo",
-   "view": "focus",
-   "number": 9,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-webhook",
-   "topic": "sd-webhook",
-   "view": "focus",
-   "number": 10,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-audit-log",
-   "topic": "sd-audit-log",
-   "view": "focus",
-   "number": 11,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-logging",
-   "topic": "sd-logging",
-   "view": "focus",
-   "number": 12,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-data-load",
-   "topic": "sd-data-load",
-   "view": "focus",
-   "number": 13,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-tinyurl",
-   "topic": "sd-tinyurl",
-   "view": "focus",
-   "number": 14,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-notebook",
-   "topic": "sd-notebook",
-   "view": "focus",
-   "number": 15,
-   "originLabel": "优先"
-  },
-  {
-   "id": "focus-sd-acl",
-   "topic": "sd-acl",
-   "view": "focus",
-   "number": 16,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-telemetry-pipeline",
    "topic": "sd-telemetry-pipeline",
    "view": "focus",
-   "number": 17,
+   "number": 2,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-data-load",
+   "topic": "sd-data-load",
+   "view": "focus",
+   "number": 3,
    "originLabel": "优先"
   },
   {
    "id": "focus-sd-dag-orchestrator",
    "topic": "sd-dag-orchestrator",
    "view": "focus",
+   "number": 4,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-healthcheck",
+   "topic": "sd-healthcheck",
+   "view": "focus",
+   "number": 5,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-metrics",
+   "topic": "sd-metrics",
+   "view": "focus",
+   "number": 6,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-queue",
+   "topic": "sd-queue",
+   "view": "focus",
+   "number": 7,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-skills",
+   "topic": "sd-skills",
+   "view": "focus",
+   "number": 8,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-snowpark-primer",
+   "topic": "snowpark-primer",
+   "view": "focus",
+   "number": 9,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-official",
+   "topic": "sd-official",
+   "view": "focus",
+   "number": 10,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-framework",
+   "topic": "sd-framework",
+   "view": "focus",
+   "number": 11,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-job-scheduler",
+   "topic": "sd-job-scheduler",
+   "view": "focus",
+   "number": 12,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-quota",
+   "topic": "sd-quota",
+   "view": "focus",
+   "number": 13,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-crawler",
+   "topic": "sd-crawler",
+   "view": "focus",
+   "number": 14,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-open",
+   "topic": "sd-open",
+   "view": "focus",
+   "number": 15,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-kv-store",
+   "topic": "sd-kv-store",
+   "view": "focus",
+   "number": 16,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-geo",
+   "topic": "sd-geo",
+   "view": "focus",
+   "number": 17,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-webhook",
+   "topic": "sd-webhook",
+   "view": "focus",
    "number": 18,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "focus",
+   "number": 19,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-logging",
+   "topic": "sd-logging",
+   "view": "focus",
+   "number": 20,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-tinyurl",
+   "topic": "sd-tinyurl",
+   "view": "focus",
+   "number": 21,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-notebook",
+   "topic": "sd-notebook",
+   "view": "focus",
+   "number": 22,
+   "originLabel": "优先"
+  },
+  {
+   "id": "focus-sd-acl",
+   "topic": "sd-acl",
+   "view": "focus",
+   "number": 23,
    "originLabel": "优先"
   },
   {
    "id": "focus-bq-values",
    "topic": "bq-values",
    "view": "focus",
-   "number": 19,
+   "number": 24,
    "originLabel": "优先"
   },
   {
    "id": "focus-bq",
    "topic": "bq",
    "view": "focus",
-   "number": 20,
+   "number": 25,
    "originLabel": "优先"
-  },
-  {
-   "id": "phone-sd-official",
-   "topic": "sd-official",
-   "view": "phone",
-   "number": 1,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-framework",
-   "topic": "sd-framework",
-   "view": "phone",
-   "number": 2,
-   "originLabel": "SD"
   },
   {
    "id": "phone-sd-telemetry-pipeline",
    "topic": "sd-telemetry-pipeline",
    "view": "phone",
-   "number": 3,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-snowpark-primer",
-   "topic": "snowpark-primer",
-   "view": "phone",
-   "number": 4,
+   "number": 1,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-data-load",
    "topic": "sd-data-load",
    "view": "phone",
-   "number": 5,
+   "number": 2,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-dag-orchestrator",
    "topic": "sd-dag-orchestrator",
    "view": "phone",
-   "number": 6,
+   "number": 3,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-healthcheck",
    "topic": "sd-healthcheck",
    "view": "phone",
-   "number": 7,
+   "number": 4,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-metrics",
+   "topic": "sd-metrics",
+   "view": "phone",
+   "number": 5,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-queue",
+   "topic": "sd-queue",
+   "view": "phone",
+   "number": 6,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-skills",
    "topic": "sd-skills",
    "view": "phone",
+   "number": 7,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-snowpark-primer",
+   "topic": "snowpark-primer",
+   "view": "phone",
    "number": 8,
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-quota",
-   "topic": "sd-quota",
+   "id": "phone-sd-official",
+   "topic": "sd-official",
    "view": "phone",
    "number": 9,
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-billing",
-   "topic": "sd-billing",
+   "id": "phone-sd-framework",
+   "topic": "sd-framework",
    "view": "phone",
    "number": 10,
    "originLabel": "SD"
@@ -4342,8 +4377,8 @@
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-open",
-   "topic": "sd-open",
+   "id": "phone-sd-quota",
+   "topic": "sd-quota",
    "view": "phone",
    "number": 12,
    "originLabel": "SD"
@@ -4356,94 +4391,87 @@
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-queue",
-   "topic": "sd-queue",
+   "id": "phone-sd-open",
+   "topic": "sd-open",
    "view": "phone",
    "number": 14,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-audit-log",
-   "topic": "sd-audit-log",
-   "view": "phone",
-   "number": 15,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-logging",
-   "topic": "sd-logging",
-   "view": "phone",
-   "number": 16,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-data-load",
-   "topic": "sd-data-load",
-   "view": "phone",
-   "number": 17,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-tinyurl",
-   "topic": "sd-tinyurl",
-   "view": "phone",
-   "number": 18,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-geo",
-   "topic": "sd-geo",
-   "view": "phone",
-   "number": 19,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-notebook",
-   "topic": "sd-notebook",
-   "view": "phone",
-   "number": 20,
-   "originLabel": "SD"
-  },
-  {
-   "id": "phone-sd-acl",
-   "topic": "sd-acl",
-   "view": "phone",
-   "number": 21,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-kv-store",
    "topic": "sd-kv-store",
    "view": "phone",
-   "number": 22,
+   "number": 15,
    "originLabel": "SD"
   },
   {
-   "id": "phone-sd-metrics",
-   "topic": "sd-metrics",
+   "id": "phone-sd-geo",
+   "topic": "sd-geo",
    "view": "phone",
-   "number": 23,
+   "number": 16,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-webhook",
    "topic": "sd-webhook",
    "view": "phone",
-   "number": 24,
+   "number": 17,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-audit-log",
+   "topic": "sd-audit-log",
+   "view": "phone",
+   "number": 18,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-logging",
+   "topic": "sd-logging",
+   "view": "phone",
+   "number": 19,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-tinyurl",
+   "topic": "sd-tinyurl",
+   "view": "phone",
+   "number": 20,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-notebook",
+   "topic": "sd-notebook",
+   "view": "phone",
+   "number": 21,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-acl",
+   "topic": "sd-acl",
+   "view": "phone",
+   "number": 22,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-aicoding",
    "topic": "sd-aicoding",
    "view": "phone",
-   "number": 25,
+   "number": 23,
+   "originLabel": "SD"
+  },
+  {
+   "id": "phone-sd-billing",
+   "topic": "sd-billing",
+   "view": "phone",
+   "number": 24,
    "originLabel": "SD"
   },
   {
    "id": "phone-sd-catalog",
    "topic": "sd-catalog",
    "view": "phone",
-   "number": 26,
+   "number": 25,
    "originLabel": "SD"
   },
   {
