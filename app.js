@@ -6,7 +6,7 @@ let activeView='focus';
 let done={};
 try{const v=JSON.parse(localStorage.getItem('snowflake-done-v1')||'{}');if(v&&typeof v==='object'&&!Array.isArray(v))done=v}catch(e){}
 const $=s=>document.querySelector(s);
-const evidenceName={team:'组内专项（按 JD / recruiter 信息整理，不是面经）',community:'Hello Interview 社区报告（Snowflake 标签，带最近日期）',recent:'近一年一手面经',historical:'历史一手面经（窗口外，标注日期）',catalog:'仅题库收录，无一手面经',unknown:'有一手报告，但题目未披露'};
+const evidenceName={official:'Snowflake 官方 prep guide（HR 发的）',team:'组内专项（按 JD / recruiter 信息整理，不是面经）',community:'Hello Interview 社区报告（Snowflake 标签，带最近日期）',recent:'近一年一手面经',historical:'历史一手面经（窗口外，标注日期）',catalog:'仅题库收录，无一手面经',unknown:'有一手报告，但题目未披露'};
 const isLocal=u=>/^http:\/\/localhost/.test(u);
 function sourceLinks(t){
   if(!t.sources.length)return '';
