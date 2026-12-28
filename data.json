@@ -760,6 +760,11 @@
    "drill": "讲：新文件怎么发现（S3 事件通知 vs 定期列目录）、记录每个文件的加载状态防止重复加载（文件名 + etag 作为幂等键）、大文件切分并行加载、格式解析和错误行处理、事务提交（一个文件要么全进要么全不进）、限流保护目标数据库、监控和重放。",
    "links": [
     {
+     "title": "我的完整设计 · Designing Snowpipe",
+     "url": "snowpipe.html",
+     "note": "流程图、数据模型、出错处理、10 道追问自测"
+    },
+    {
      "title": "Snowflake 文档 · Snowpipe",
      "url": "https://docs.snowflake.com/en/user-guide/data-load-snowpipe-intro",
      "note": "Snowflake 自己的自动加载方案，可以当参考答案"
@@ -840,6 +845,11 @@
    "summary": "按 HM 聊天的描述（大量 data pipeline、ingestion、automation，用 Snowpark 跑类似 Spark 的处理）整理的预测题，不是面经：真实考题里最接近的两道：2026-10 电面“S3 → 数据库加载系统”，以及 2026-06 Data Engineer 岗第二轮“设计一个把多个 SaaS 应用来源统一到一个分析层的数据平台”（和 CX 组的 DDM 数据底座几乎是同一件事）。题面：设计一个管道，把成千上万个客户账号的遥测（查询历史、warehouse 计量、登录 / 权限事件、报错）和内部来源（工单、CRM）持续灌进来，清洗、关联成统一的、受治理的数据模型（DDM），上面跑 HealthCheck 之类的自动检查和分析，输出给 SE / TAM / 客户。",
    "drill": "分层讲：①来源和接入：文件批量（S3 → Snowpipe / COPY）、事件流（Kafka / Snowpipe Streaming）、API 拉取（限流、分页、断点续传）；每条数据带来源、批次 ID、事件时间、接入时间。②原始层（raw / bronze）只追加、保留原样，方便重放。③转换层（Snowpark DataFrame 或 Dynamic Tables）：去重（业务键 + 事件 ID）、标准化、关联账号维表，按 event time 增量处理，迟到数据用 watermark 或重算最近 N 天的分区。④服务层（DDM）：统一实体（account、warehouse、user），定义清楚口径；行级权限 / 脱敏（客户数据敏感）。⑤编排：Tasks / Airflow 式 DAG，每步幂等（MERGE 而不是 INSERT），失败只重跑失败的分区，支持按日期回填。⑥数据质量：行数 / 空值 / 新鲜度检查，不合格就阻断下游并告警；schema 变更（新增列兼容、破坏性变更走版本）。⑦规模和成本：按账号 / 日期分区和聚簇，warehouse 大小按负载调，增量而不是全量。⑧可观测：每个管道的延迟、新鲜度、失败率看板（你在 CX Automation 做过的按平台拆指标，在这里就是按来源 / 按账号拆）。",
    "links": [
+    {
+     "title": "我的完整设计 · Designing Snowpipe",
+     "url": "snowpipe.html",
+     "note": "ingestion 这一段可以直接用"
+    },
     {
      "title": "Snowflake 文档 · Snowpipe",
      "url": "https://docs.snowflake.com/en/user-guide/data-load-snowpipe-intro",

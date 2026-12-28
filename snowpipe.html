@@ -1,0 +1,545 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Designing Snowpipe</title>
+<style>body{margin:0;background:#fff;color:#212529;font:17px/1.75 system-ui,'Microsoft YaHei',sans-serif}main{max-width:960px;margin:auto;padding:32px 22px 80px}h1{font-size:32px;margin:0 0 4px}h2{margin:44px 0 10px;font-size:23px;border-left:5px solid #1971c2;padding-left:12px}figure{margin:22px 0;border:1px solid #dee2e6;border-radius:10px;overflow:hidden}table{border-collapse:collapse;width:100%}td,th{border:1px solid #dee2e6;padding:8px 11px;text-align:left;vertical-align:top}th{background:#f1f3f5}code{background:#f1f3f5;padding:1px 5px;border-radius:4px}details{border:1px solid #dee2e6;border-radius:8px;padding:10px 14px;margin:9px 0}summary{cursor:pointer;font-weight:600}details p{margin:8px 0 0}blockquote{margin:14px 0;padding:12px 18px;background:#e7f5ff;border-radius:8px}.m{color:#868e96;font-size:14px}.full{overflow:auto}.full svg{width:2000px;max-width:none;display:block}</style>
+<main><p><a href="./#sd-data-load">← 回到练习清单</a></p><h1>Designing Snowpipe</h1><div class="m">把 S3 上的文件可靠地搬进数据库。这是按公开产品功能做的练习设计，不是 Snowflake 的内部实现。</div>
+<h2>题目</h2><p>500 家店每隔几分钟往 S3 丢一个订单 CSV。文件一到，就自动把里面的订单搬进 <code>orders</code> 表，5 分钟内能查到。</p>
+<p>写个脚本就行？跑到一半挂了，数据少一半；重跑一遍，数据又多一半。<b>难的不是搬数据，而是让每个文件只生效一次。</b></p>
+<h2>需求</h2><table><tr><th>功能</th><th>非功能</th></tr><tr><td>自动加载新文件<br>追加，或按主键更新<br>支持超大文件<br>隔离坏行<br>查进度、回填</td><td>5 分钟内可见<br>约 1 TB/天，能扛 10 倍高峰<br>任何一步崩溃都安全<br>不丢、不重、不出现半份<br>出错有告警</td></tr></table><p class="m">数字是假设的，面试时先问面试官。</p>
+<h2>整体流程</h2><figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" style="display:block;width:100%;height:auto;background:#fff;font-family:'Segoe Print','Comic Sans MS',cursive"><rect width="1600" height="900" fill="#fff"/><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e1e1e"/></marker></defs><text x="800" y="53.3" font-size="38" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Designing Snowpipe: load S3 files into a database</text>
+<text x="800" y="95.35" font-size="21" fill="#495057" text-anchor="middle" font-weight="normal">Goal: every file takes effect exactly once. Nothing lost, nothing doubled, never half a file.</text>
+<polyline points="140,180 140,135 1380,135 1380,180" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="760" y="123.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">5  workers read the bytes straight from S3</text>
+<rect x="40" y="180" width="200" height="125" rx="14" fill="#ffd8a8" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="140.0" y="236.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">S3</text>
+<text x="140.0" y="265.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">new CSV files</text>
+<rect x="320" y="180" width="220" height="125" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="430.0" y="236.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Discovery Queue</text>
+<text x="430.0" y="265.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">SQS</text>
+<rect x="620" y="180" width="210" height="125" rx="14" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="725.0" y="222.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Ingest</text>
+<text x="725.0" y="251.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">register file,</text>
+<text x="725.0" y="278.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">split into parts</text>
+<rect x="920" y="180" width="200" height="125" rx="14" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1020.0" y="222.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Load Queue</text>
+<text x="1020.0" y="251.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">SQS: retry</text>
+<text x="1020.0" y="278.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">+ DLQ</text>
+<rect x="1250" y="180" width="270" height="125" rx="14" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1385.0" y="222.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Workers</text>
+<text x="1385.0" y="251.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">LOAD each part,</text>
+<text x="1385.0" y="278.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">then PUBLISH file</text>
+<polyline points="240,242 320,242" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="278" y="228.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">1</text>
+<polyline points="540,242 620,242" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="578" y="228.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">2</text>
+<polyline points="830,242 920,242" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="873" y="228.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">4</text>
+<polyline points="1120,215 1250,215" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="1183" y="203.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">tasks</text>
+<polyline points="1250,272 1120,272" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="1187" y="298.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">PUBLISH</text>
+<polyline points="690,305 690,450" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="625" y="391.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">3  register</text>
+<polyline points="1290,305 1290,355 770,355 770,450" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="960" y="383.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">7  part done, count 4 / 4</text>
+<rect x="40" y="450" width="270" height="125" rx="14" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="175.0" y="492.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Sweeper</text>
+<text x="175.0" y="521.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">every few minutes:</text>
+<text x="175.0" y="548.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">find lost or stuck files</text>
+<rect x="570" y="450" width="270" height="125" rx="14" fill="#c3fae8" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="705.0" y="492.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">State DB (Postgres)</text>
+<text x="705.0" y="521.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">files, parts:</text>
+<text x="705.0" y="548.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">what is done?</text>
+<polyline points="140,450 140,305" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)" stroke-dasharray="9 7"/>
+<text x="175" y="386.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">LIST</text>
+<polyline points="310,512 570,512" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)" stroke-dasharray="9 7"/>
+<text x="440" y="498.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">compare</text>
+<rect x="890" y="420" width="640" height="240" rx="14" fill="#f8f9fa" stroke="#868e96" stroke-width="2.5" stroke-dasharray="10 7"/>
+<text x="905" y="645.95" font-size="17" fill="#495057" text-anchor="start" font-weight="bold">DESTINATION DATABASE</text>
+<rect x="1270" y="445" width="240" height="90" rx="14" fill="#c3fae8" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1390.0" y="484.4" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Staging</text>
+<text x="1390.0" y="512.65" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">good rows, hidden</text>
+<rect x="1270" y="555" width="240" height="85" rx="14" fill="#ffc9c9" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1390.0" y="591.9" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Quarantine</text>
+<text x="1390.0" y="620.15" font-size="19" fill="#343a40" text-anchor="middle" font-weight="normal">bad rows + reason</text>
+<rect x="910" y="440" width="235" height="175" rx="14" fill="none" stroke="#2f9e44" stroke-width="2.5" stroke-dasharray="10 7"/>
+<rect x="925" y="452" width="205" height="70" rx="14" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1027.5" y="495.4" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">orders</text>
+<rect x="925" y="533" width="205" height="70" rx="14" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1027.5" y="576.4" font-size="24" fill="#1e1e1e" text-anchor="middle" font-weight="bold">loaded_files</text>
+<polyline points="1420,305 1420,445" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="1475" y="391.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">6  COPY</text>
+<polyline points="1520,260 1565,260 1565,597 1510,597" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<polyline points="1270,490 1145,490" fill="none" stroke="#1e1e1e" stroke-width="3" marker-end="url(#ar)"/>
+<text x="1208" y="474.65" font-size="19" fill="#1971c2" text-anchor="middle" font-weight="bold">8  one TX</text>
+<rect x="40" y="700" width="490" height="165" rx="14" fill="#e7f5ff" stroke="#868e96" stroke-width="2.5"/>
+<text x="65" y="746.75" font-size="25" fill="#1e1e1e" text-anchor="start" font-weight="bold">1  Ack last</text>
+<text x="65" y="792.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">A crash means retry,</text>
+<text x="65" y="829.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">never a lost file.</text>
+<rect x="555" y="700" width="490" height="165" rx="14" fill="#ebfbee" stroke="#868e96" stroke-width="2.5"/>
+<text x="580" y="746.75" font-size="25" fill="#1e1e1e" text-anchor="start" font-weight="bold">2  Commit data + marker together</text>
+<text x="580" y="792.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">A retry sees the marker</text>
+<text x="580" y="829.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">and skips the load.</text>
+<rect x="1070" y="700" width="490" height="165" rx="14" fill="#f3f0ff" stroke="#868e96" stroke-width="2.5"/>
+<text x="1095" y="746.75" font-size="25" fill="#1e1e1e" text-anchor="start" font-weight="bold">3  Reconcile</text>
+<text x="1095" y="792.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">The sweeper compares S3</text>
+<text x="1095" y="829.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">with the State DB.</text></svg></figure>
+<ol><li>新文件到了，S3 发事件进 Discovery Queue。</li><li>Ingest 取出事件。</li><li>在 State DB 登记文件和切片。重复的事件会撞上唯一键。</li><li>每片发一个 LOAD 任务进 Load Queue，<b>最后才 ack</b>。</li><li>Worker 直接从 S3 读自己那一段。</li><li>好的行进 Staging，坏的行进 Quarantine。</li><li>标记这片完成，计数加 1。谁数到 4/4，谁发 PUBLISH。</li><li>在<b>一个事务</b>里写 <code>loaded_files</code>，并把 Staging 合并进 <code>orders</code>。</li></ol>
+<h2>为什么要这么多表</h2><table><tr><th>表</th><th>好比</th><th>作用</th></tr><tr><td>Staging</td><td>收货区</td><td>还没确认的数据，用户看不到</td></tr><tr><td>Quarantine</td><td>问题件货架</td><td>坏行和原因，不拖累整个文件</td></tr><tr><td>orders</td><td>正式货架</td><td>用户只查这张</td></tr><tr><td>loaded_files</td><td>签收单</td><td>证明文件已经加载过，防止重复</td></tr><tr><td>files / parts</td><td>派工单</td><td>有哪些活、做到哪了</td></tr></table>
+<h2>出错怎么办</h2><figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" style="display:block;width:100%;height:auto;background:#fff;font-family:'Segoe Print','Comic Sans MS',cursive"><rect width="1600" height="900" fill="#fff"/><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e1e1e"/></marker></defs><text x="800" y="55.3" font-size="38" fill="#1e1e1e" text-anchor="middle" font-weight="bold">What breaks, and why the data is still right</text>
+<rect x="40" y="85" width="1520" height="395" rx="14" fill="#fff" stroke="#c92a2a" stroke-width="2.5"/>
+<text x="65" y="122.35" font-size="21" fill="#c92a2a" text-anchor="start" font-weight="bold">WHAT BREAKS</text>
+<text x="590" y="122.35" font-size="21" fill="#c92a2a" text-anchor="start" font-weight="bold">WHAT HAPPENS</text>
+<text x="1200" y="122.35" font-size="21" fill="#c92a2a" text-anchor="start" font-weight="bold">RESULT</text>
+<rect x="50" y="135" width="1500" height="60" fill="#fff5f5"/>
+<text x="65" y="173.05" font-size="23" fill="#1e1e1e" text-anchor="start" font-weight="bold">Worker dies halfway</text>
+<text x="590" y="172.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">No ack, so SQS sends the task again</text>
+<text x="1200" y="172.7" font-size="22" fill="#2b8a3e" text-anchor="start" font-weight="bold">Redo one part</text>
+<text x="65" y="236.05" font-size="23" fill="#1e1e1e" text-anchor="start" font-weight="bold">Dies after commit, before ack</text>
+<text x="590" y="235.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">Retry finds the marker in loaded_files</text>
+<text x="1200" y="235.7" font-size="22" fill="#2b8a3e" text-anchor="start" font-weight="bold">Skipped, no doubles</text>
+<rect x="50" y="261" width="1500" height="60" fill="#fff5f5"/>
+<text x="65" y="299.05" font-size="23" fill="#1e1e1e" text-anchor="start" font-weight="bold">S3 event never arrives</text>
+<text x="590" y="298.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">Sweeper lists S3 and registers the file</text>
+<text x="1200" y="298.7" font-size="22" fill="#2b8a3e" text-anchor="start" font-weight="bold">Late, not lost</text>
+<text x="65" y="362.05" font-size="23" fill="#1e1e1e" text-anchor="start" font-weight="bold">One row says amount = abc</text>
+<text x="590" y="361.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">Row goes to quarantine with a reason</text>
+<text x="1200" y="361.7" font-size="22" fill="#2b8a3e" text-anchor="start" font-weight="bold">Other rows still load</text>
+<rect x="50" y="387" width="1500" height="60" fill="#fff5f5"/>
+<text x="65" y="425.05" font-size="23" fill="#1e1e1e" text-anchor="start" font-weight="bold">Task keeps failing</text>
+<text x="590" y="424.7" font-size="22" fill="#343a40" text-anchor="start" font-weight="normal">Moves to the DLQ and alerts a human</text>
+<text x="1200" y="424.7" font-size="22" fill="#2b8a3e" text-anchor="start" font-weight="bold">FAILED, never silent</text>
+<rect x="40" y="520" width="490" height="345" rx="14" fill="#fff" stroke="#1e1e1e" stroke-width="2.5"/>
+<rect x="40" y="520" width="490" height="75" rx="14" fill="#96f2d7" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="285" y="554.1" font-size="26" fill="#1e1e1e" text-anchor="middle" font-weight="bold">files</text>
+<text x="285" y="581.95" font-size="17" fill="#343a40" text-anchor="middle" font-weight="normal">State DB: one row per file version</text>
+<text x="60" y="631.3" font-size="18" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="108" y="632.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">file_id</text>
+<text x="510" y="630.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="60" y="674.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold">UQ</text>
+<text x="108" y="675.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">pipeline_id</text>
+<text x="510" y="673.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="60" y="717.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold">UQ</text>
+<text x="108" y="718.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">s3_key</text>
+<text x="510" y="716.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">UQ = unique together</text>
+<text x="60" y="760.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold">UQ</text>
+<text x="108" y="761.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">version_id</text>
+<text x="510" y="759.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="60" y="803.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="108" y="804.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">status</text>
+<text x="510" y="802.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">REGISTERED &gt; LOADED</text>
+<text x="60" y="846.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="108" y="847.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">parts_done / total</text>
+<text x="510" y="845.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">3 / 4</text>
+<rect x="555" y="520" width="490" height="345" rx="14" fill="#fff" stroke="#1e1e1e" stroke-width="2.5"/>
+<rect x="555" y="520" width="490" height="75" rx="14" fill="#96f2d7" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="800" y="554.1" font-size="26" fill="#1e1e1e" text-anchor="middle" font-weight="bold">parts</text>
+<text x="800" y="581.95" font-size="17" fill="#343a40" text-anchor="middle" font-weight="normal">State DB: one row per slice</text>
+<text x="575" y="631.3" font-size="18" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="623" y="632.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">file_id</text>
+<text x="1025" y="630.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="575" y="674.3" font-size="18" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="623" y="675.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">part_no</text>
+<text x="1025" y="673.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">0, 1, 2, 3</text>
+<text x="575" y="717.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="623" y="718.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">byte_start, byte_end</text>
+<text x="1025" y="716.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="575" y="760.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="623" y="761.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">status</text>
+<text x="1025" y="759.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">PENDING &gt; DONE</text>
+<text x="575" y="803.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="623" y="804.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">winning_attempt</text>
+<text x="1025" y="802.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">which try counts</text>
+<rect x="1070" y="520" width="490" height="345" rx="14" fill="#fff" stroke="#1e1e1e" stroke-width="2.5"/>
+<rect x="1070" y="520" width="490" height="75" rx="14" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2.5"/>
+<text x="1315" y="554.1" font-size="26" fill="#1e1e1e" text-anchor="middle" font-weight="bold">loaded_files</text>
+<text x="1315" y="581.95" font-size="17" fill="#343a40" text-anchor="middle" font-weight="normal">Destination DB: proof of loading</text>
+<text x="1090" y="631.3" font-size="18" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="1138" y="632.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">pipeline_id</text>
+<text x="1540" y="630.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="1090" y="674.3" font-size="18" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="1138" y="675.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">s3_key</text>
+<text x="1540" y="673.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="1090" y="717.3" font-size="18" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="1138" y="718.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="bold">version_id</text>
+<text x="1540" y="716.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="1090" y="760.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="1138" y="761.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">row_count</text>
+<text x="1540" y="759.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal"></text>
+<text x="1090" y="803.3" font-size="18" fill="#e8590c" text-anchor="start" font-weight="bold"></text>
+<text x="1138" y="804.35" font-size="21" fill="#1e1e1e" text-anchor="start" font-weight="normal">loaded_at</text>
+<text x="1540" y="802.95" font-size="17" fill="#495057" text-anchor="end" font-weight="normal">same TX as orders</text></svg></figure><p>队列只是提醒，<b>State DB 才是账本</b>。就算队列清空，Sweeper 也能根据 S3 和 State DB 把任务补回来。每个文件最后要么 LOADED，要么 FAILED 并告警，不会悄悄消失。</p>
+<h2>追问自测（先自己答，再点开）</h2><details><summary>Ingest 写 DB 又发 SQS，不是 double write 吗？</summary><p>是，但前面的 S3 事件最后才 ack。中间崩溃，两步都会重做，而且重做是安全的。最坏是重复，不会丢。</p></details><details><summary>有了 files.status = LOADED，为什么还要 loaded_files？</summary><p>它们在两个数据库里。只有和 orders 同库的 loaded_files 能和数据在一个事务里提交，所以它才是最终依据。</p></details><details><summary>为什么用 SQS，不用 Kafka？</summary><p>切片是互相独立的任务，只有一个消费者，需要单条重试。Kafka 适合有顺序、要重放、多个消费者的事件流。数据本身在 S3，随时能重读。</p></details><details><summary>为什么不用 CDC？</summary><p>S3 事件已经告诉我们有新文件。CDC 适合源头是数据库，并且别的系统要跟着同步的场景。</p></details><details><summary>谁知道整个文件做完了？</summary><p>每个 worker 把自己那片标记完成，并在同一个事务里给计数加 1。把计数变成 4/4 的那个 worker 发 PUBLISH。</p></details><details><summary>一行 CSV 被切成两半怎么办？</summary><p>一行从哪片开始就归哪片：开头的半行跳过，结尾越过边界读到换行。gzip 或字段内带换行的 CSV 不切，整个文件当一片。</p></details><details><summary>大租户把别人挤住了怎么办？</summary><p>SQS 标准队列带上 tenant 作为 MessageGroupId（fair queue），超大客户给单独的队列。</p></details><details><summary>State DB 不够用了怎么办？</summary><p>先升配。真要分片，就按 hash(pipeline_id + s3_key)：热 pipeline 自动打散，同一个文件和它的切片仍在一个 shard，事务不受影响。</p></details><details><summary>瓶颈在哪？</summary><p>目标数据库，不是 worker。要限制并发，让积压留在队列里；数据量再大就换数仓。</p></details><details><summary>目标是 Snowflake 本身呢？</summary><p>普通表不强制唯一约束，标记表要用 Hybrid Table。没有特殊需求的话，实际工作中直接用 Snowpipe。</p></details>
+<h2>一分钟英文版</h2><blockquote>New files trigger S3 events into a queue. An ingest service registers each file in Postgres, splits it into parts, and enqueues one task per part. Stateless workers stream their byte range from S3 into staging. Whoever finishes the last part triggers a publish step, which merges the data and writes a loaded marker in one transaction. Every step acks last and is safe to repeat, so a crash only means a retry. A sweeper reconciles S3 against the state DB to catch anything missed.</blockquote>
+<h2>完整大图</h2><p class="m">可以左右滚动。</p><figure class="full"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -290 2560 2440" style="font-family:'Segoe Print','Comic Sans MS',cursive"><rect width="100%" height="100%" fill="#fff"/><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e1e1e"/></marker><marker id="F" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2b8a3e"/></marker><marker id="N" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7048e8"/></marker></defs><g transform="translate(520,0)">
+
+<rect x="1110" y="720" width="890" height="290" rx="12" fill="#f8f9fa" stroke="#868e96" stroke-width="2" stroke-dasharray="9 7"/>
+<text x="1125" y="747.6" font-size="16" fill="#495057" text-anchor="start" font-weight="bold">DESTINATION DATABASE</text>
+<rect x="1135" y="765" width="310" height="215" rx="12" fill="none" stroke="#2f9e44" stroke-width="2" stroke-dasharray="9 7"/>
+<polyline points="170,300 170,105 1700,105 1700,285" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="700" y="90.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">5 stream bytes directly from S3 (ranged GET)</text>
+<polyline points="280,345 370,345" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="325" y="327.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">1 event</text>
+<polyline points="610,345 710,345" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="660" y="327.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">2</text>
+<polyline points="850,405 850,560" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="960" y="445.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">3 register file + parts</text>
+<polyline points="990,345 1110,345" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1050" y="327.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">4 enqueue</text>
+<polyline points="1370,345 1500,345" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1435" y="327.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">lease</text>
+<polyline points="1240,300 1240,215" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1300" y="263.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">N failures</text>
+<polyline points="1560,435 1560,635 1060,635" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1300" y="617.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">7 part DONE / 9 file LOADED</text>
+<polyline points="1800,435 1800,790" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1870" y="605.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">6 COPY part</text>
+<polyline points="1920,360 2020,360 2020,945 1940,945" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1975" y="343.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">bad rows</text>
+<polyline points="1660,840 1445,840" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1553" y="799.8000000000001" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">8 ONE TX</text>
+<text x="1553" y="821.4000000000001" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">marker + MERGE</text>
+<polyline points="170,570 170,420" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<text x="205" y="500.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">LIST</text>
+<polyline points="380,650 640,650" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<text x="510" y="633.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">find stuck work</text>
+<polyline points="320,570 320,490 1240,490 1240,400" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<text x="560" y="475.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">re-enqueue missing or stuck</text>
+<polyline points="590,840 700,840" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<polyline points="850,800 850,710" fill="none" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="935" y="762.6" font-size="16" fill="#1971c2" text-anchor="middle" font-weight="bold">status, backfill</text>
+<rect x="60" y="300" width="220" height="120" rx="12" fill="#ffd8a8" stroke="#1e1e1e" stroke-width="2"/>
+<text x="170.0" y="354.47499999999997" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">S3 Bucket</text>
+<text x="170.0" y="377.42499999999995" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">versioning on</text>
+<rect x="370" y="300" width="240" height="90" rx="12" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="490.0" y="339.47499999999997" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Discovery Queue</text>
+<text x="490.0" y="362.42499999999995" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">SQS</text>
+<rect x="710" y="295" width="280" height="110" rx="12" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="850.0" y="333.0" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Ingest Service</text>
+<text x="850.0" y="355.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">register, split, enqueue</text>
+<text x="850.0" y="378.90000000000003" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">ack LAST</text>
+<rect x="1110" y="300" width="260" height="100" rx="12" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1240.0" y="333.0" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Load Queue (SQS)</text>
+<text x="1240.0" y="355.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">LOAD part</text>
+<text x="1240.0" y="378.90000000000003" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">PUBLISH file</text>
+<rect x="1500" y="285" width="420" height="150" rx="12" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1710.0" y="331.525" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Loader Workers (stateless, autoscale)</text>
+<text x="1710.0" y="354.47499999999997" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">LOAD: stream, parse, validate rows</text>
+<text x="1710.0" y="377.425" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">PUBLISH: validate file, commit</text>
+<text x="1710.0" y="400.375" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">ack LAST</text>
+<rect x="1110" y="135" width="260" height="80" rx="12" fill="#ffc9c9" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1240.0" y="169.475" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">DLQ + alert</text>
+<text x="1240.0" y="192.425" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">fix, then replay</text>
+<rect x="640" y="560" width="420" height="150" rx="12" fill="#c3fae8" stroke="#1e1e1e" stroke-width="2"/>
+<text x="850.0" y="606.5250000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">File State DB (Postgres)</text>
+<text x="850.0" y="629.4750000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">files: UNIQUE(pipeline, key, version)</text>
+<text x="850.0" y="652.4250000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">parts: status, winning attempt</text>
+<text x="850.0" y="675.3750000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">REGISTERED &gt; READY &gt; LOADED / FAILED</text>
+<rect x="60" y="570" width="320" height="130" rx="12" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="220.0" y="618.0" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Sweeper (every few min)</text>
+<text x="220.0" y="640.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">S3 vs state: missing files</text>
+<text x="220.0" y="663.9" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">state: stuck files</text>
+<rect x="370" y="800" width="220" height="80" rx="12" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="480.0" y="845.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">User / Admin</text>
+<rect x="700" y="800" width="300" height="80" rx="12" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="850.0" y="834.475" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Pipeline API</text>
+<text x="850.0" y="857.4250000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">config, progress, backfill</text>
+<rect x="1160" y="780" width="260" height="80" rx="12" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1290.0" y="825.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Target Table</text>
+<rect x="1160" y="880" width="260" height="80" rx="12" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1290.0" y="914.475" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">loaded_files marker</text>
+<text x="1290.0" y="937.4250000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">UNIQUE key</text>
+<rect x="1660" y="790" width="280" height="90" rx="12" fill="#c3fae8" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1800.0" y="829.475" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Staging</text>
+<text x="1800.0" y="852.4250000000001" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="normal">per part + attempt</text>
+<rect x="1660" y="910" width="280" height="70" rx="12" fill="#ffc9c9" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1800.0" y="950.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Quarantine rows</text>
+<rect x="60" y="940" width="940" height="80" rx="12" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text x="530.0" y="985.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Monitoring: oldest unloaded file age | queue age | DLQ size | rows read = loaded + quarantined</text>
+<circle cx="1500" cy="285" r="17" fill="#e03131"/>
+<text x="1500" y="291.3" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="bold">A</text>
+<circle cx="1445" cy="765" r="17" fill="#e03131"/>
+<text x="1445" y="771.3" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="bold">B</text>
+<circle cx="60" cy="300" r="17" fill="#e03131"/>
+<text x="60" y="306.3" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="bold">C</text>
+<circle cx="710" cy="295" r="17" fill="#e03131"/>
+<text x="710" y="301.3" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="bold">D</text>
+<circle cx="1920" cy="435" r="17" fill="#e03131"/>
+<text x="1920" y="441.3" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="bold">E</text>
+<text x="40" y="1072.7" font-size="22" fill="#c92a2a" text-anchor="start" font-weight="bold">WHAT IF IT BREAKS? (red markers)</text>
+<rect x="40" y="1095" width="375" height="235" rx="12" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text x="58" y="1136.65" font-size="19" fill="#c92a2a" text-anchor="start" font-weight="bold">A Worker dies mid-load</text>
+<text x="58" y="1199.85" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Message not acked.</text>
+<text x="58" y="1224.1499999999999" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">SQS redelivers it.</text>
+<text x="58" y="1248.4499999999998" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">New attempt gets its</text>
+<text x="58" y="1272.75" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">own staging area.</text>
+<rect x="435" y="1095" width="375" height="235" rx="12" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text x="453" y="1136.65" font-size="19" fill="#c92a2a" text-anchor="start" font-weight="bold">B Dies after commit</text>
+<text x="453" y="1199.85" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Redelivered PUBLISH</text>
+<text x="453" y="1224.1499999999999" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">sees the marker,</text>
+<text x="453" y="1248.4499999999998" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">skips the load,</text>
+<text x="453" y="1272.75" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">fixes state, acks.</text>
+<rect x="830" y="1095" width="375" height="235" rx="12" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text x="848" y="1136.65" font-size="19" fill="#c92a2a" text-anchor="start" font-weight="bold">C S3 event missing</text>
+<text x="848" y="1199.85" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Sweeper compares S3</text>
+<text x="848" y="1224.1499999999999" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">with the state DB</text>
+<text x="848" y="1248.4499999999998" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">and registers</text>
+<text x="848" y="1272.75" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">the missing file.</text>
+<rect x="1225" y="1095" width="375" height="235" rx="12" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1243" y="1136.65" font-size="19" fill="#c92a2a" text-anchor="start" font-weight="bold">D Ingest dies halfway</text>
+<text x="1243" y="1199.85" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Event not acked.</text>
+<text x="1243" y="1224.1499999999999" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Redelivered: insert is</text>
+<text x="1243" y="1248.4499999999998" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">a no-op, then the</text>
+<text x="1243" y="1272.75" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">tasks are sent again.</text>
+<rect x="1620" y="1095" width="375" height="235" rx="12" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1638" y="1136.65" font-size="19" fill="#c92a2a" text-anchor="start" font-weight="bold">E Database is slow</text>
+<text x="1638" y="1212.0" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Cap workers per DB.</text>
+<text x="1638" y="1236.3" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Backlog waits in SQS.</text>
+<text x="1638" y="1260.6" font-size="18" fill="#1e1e1e" text-anchor="start" font-weight="normal">Alert on oldest file.</text>
+</g><line x1="845" y1="192" x2="845" y2="308" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="710" y="150" width="240" height="42" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="830.0" y="176.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N1 minutes: push events</text>
+<line x1="1010" y1="267" x2="1010" y2="298" stroke="#2b8a3e" stroke-width="4" marker-end="url(#F)"/>
+<rect x="920" y="225" width="230" height="42" rx="20" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="1035.0" y="251.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F1 auto-load new files</text>
+<line x1="1370" y1="237" x2="1370" y2="293" stroke="#2b8a3e" stroke-width="4" marker-end="url(#F)"/>
+<rect x="1260" y="195" width="220" height="42" rx="20" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="1370.0" y="221.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F3 split huge files</text>
+<line x1="2370" y1="217" x2="2370" y2="283" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="2250" y="175" width="240" height="42" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="2370.0" y="201.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N2 scale: add workers</text>
+<line x1="1840" y1="445" x2="1840" y2="402" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="1785" y="445" width="190" height="42" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="1880.0" y="471.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N3 retry + DLQ</text>
+<line x1="1785" y1="541" x2="1584" y2="592" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="1785" y="520" width="230" height="42" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="1900.0" y="546.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N6 multi-AZ database</text>
+<line x1="1900" y1="702" x2="1900" y2="778" stroke="#2b8a3e" stroke-width="4" marker-end="url(#F)"/>
+<rect x="1795" y="660" width="210" height="42" rx="20" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="1900.0" y="686.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F2 append / upsert</text>
+<line x1="2020" y1="905" x2="1969" y2="868" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="1995" y="905" width="165" height="60" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="2077.5" y="929.8000000000001" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N4 no dup,</text>
+<text x="2077.5" y="951.4000000000001" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">no partial</text>
+<line x1="2320" y1="1025" x2="2320" y2="984" stroke="#2b8a3e" stroke-width="4" marker-end="url(#F)"/>
+<rect x="2210" y="1025" width="220" height="42" rx="20" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="2320.0" y="1051.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F4 isolate bad rows</text>
+<line x1="1125" y1="756" x2="1218" y2="812" stroke="#2b8a3e" stroke-width="4" marker-end="url(#F)"/>
+<rect x="895" y="735" width="230" height="42" rx="20" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="1010.0" y="761.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F5 progress, backfill</text>
+<line x1="705" y1="745" x2="705" y2="704" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="600" y="745" width="210" height="42" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="705.0" y="771.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N5 no missed files</text>
+<line x1="715" y1="897" x2="715" y2="937" stroke="#7048e8" stroke-width="4" marker-end="url(#N)"/>
+<rect x="600" y="855" width="230" height="42" rx="20" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="715.0" y="881.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N7 alerts, easy to run</text>
+<rect x="30" y="60" width="470" height="410" rx="12" fill="#ebfbee" stroke="#2b8a3e" stroke-width="2"/>
+<text x="50" y="99.7" font-size="22" fill="#2b8a3e" text-anchor="start" font-weight="bold">FUNCTIONAL REQUIREMENTS</text>
+<rect x="48" y="125" width="44" height="30" rx="14" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="70" y="145.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F1</text>
+<text x="104" y="140.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Load new S3 files automatically</text>
+<text x="104" y="164.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">S3 event + Discovery Queue</text>
+<rect x="48" y="191" width="44" height="30" rx="14" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="70" y="211.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F2</text>
+<text x="104" y="206.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Append or upsert into a table</text>
+<text x="104" y="230.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">staging, then MERGE</text>
+<rect x="48" y="257" width="44" height="30" rx="14" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="70" y="277.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F3</text>
+<text x="104" y="272.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Handle very large files</text>
+<text x="104" y="296.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">split into parts, publish once</text>
+<rect x="48" y="323" width="44" height="30" rx="14" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="70" y="343.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F4</text>
+<text x="104" y="338.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Isolate bad rows</text>
+<text x="104" y="362.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">Quarantine + failure threshold</text>
+<rect x="48" y="389" width="44" height="30" rx="14" fill="#2b8a3e" stroke="#2b8a3e" stroke-width="2"/>
+<text x="70" y="409.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">F5</text>
+<text x="104" y="404.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">See progress, backfill a range</text>
+<text x="104" y="428.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">State DB + Pipeline API</text>
+<rect x="30" y="490" width="470" height="545" rx="12" fill="#f3f0ff" stroke="#7048e8" stroke-width="2"/>
+<text x="50" y="529.7" font-size="22" fill="#7048e8" text-anchor="start" font-weight="bold">NON-FUNCTIONAL REQUIREMENTS</text>
+<rect x="48" y="555" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="575.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N1</text>
+<text x="104" y="570.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Fresh: visible within ~5 min</text>
+<text x="104" y="594.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">push events, not polling S3</text>
+<rect x="48" y="621" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="641.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N2</text>
+<text x="104" y="636.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Scalable: ~1 TB/day, 10x bursts</text>
+<text x="104" y="660.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">queue buffers, workers autoscale</text>
+<rect x="48" y="687" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="707.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N3</text>
+<text x="104" y="702.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Fault tolerant: any crash is safe</text>
+<text x="104" y="726.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">ack last, SQS redelivers, DLQ</text>
+<rect x="48" y="753" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="773.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N4</text>
+<text x="104" y="768.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Consistent: no dup, no partial</text>
+<text x="104" y="792.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">marker + data in ONE transaction</text>
+<rect x="48" y="819" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="839.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N5</text>
+<text x="104" y="834.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Complete: no file is missed</text>
+<text x="104" y="858.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">Sweeper compares S3 vs State DB</text>
+<rect x="48" y="885" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="905.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N6</text>
+<text x="104" y="900.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Highly available</text>
+<text x="104" y="924.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">stateless services, DB failover</text>
+<rect x="48" y="951" width="44" height="30" rx="14" fill="#7048e8" stroke="#7048e8" stroke-width="2"/>
+<text x="70" y="971.6" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">N7</text>
+<text x="104" y="966.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">Operable</text>
+<text x="104" y="990.25" font-size="15" fill="#495057" text-anchor="start" font-weight="normal">managed SQS, lag + DLQ alerts</text><g id="prob">
+<rect x="30" y="-190" width="900" height="180" rx="12" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="52" y="-154" font-size="24" fill="#1971c2" font-weight="bold">PROBLEM</text>
+<text x="52" y="-112" font-size="22" fill="#1e1e1e" font-weight="normal">500 stores drop order CSV files into S3 every few minutes.</text>
+<text x="52" y="-74" font-size="22" fill="#1e1e1e" font-weight="normal">Load every file into the orders table automatically,</text>
+<text x="52" y="-36" font-size="22" fill="#1e1e1e" font-weight="normal">so the business can query sales within ~5 minutes.</text>
+<rect x="955" y="-190" width="760" height="180" rx="12" fill="#fff5f5" stroke="#c92a2a" stroke-width="2"/>
+<text x="977" y="-154" font-size="24" fill="#c92a2a" font-weight="bold">WHY A SIMPLE SCRIPT FAILS</text>
+<text x="977" y="-112" font-size="22" fill="#1e1e1e" font-weight="normal">Crashes halfway: half the rows, sales too low.</text>
+<text x="977" y="-74" font-size="22" fill="#1e1e1e" font-weight="normal">Rerun it: rows loaded twice, sales too high.</text>
+<text x="977" y="-36" font-size="22" fill="#1e1e1e" font-weight="normal">Misses a file, or drowns in a 10x burst.</text>
+<rect x="1740" y="-190" width="790" height="180" rx="12" fill="#ebfbee" stroke="#2b8a3e" stroke-width="2"/>
+<text x="1762" y="-154" font-size="24" fill="#2b8a3e" font-weight="bold">SUCCESS =</text>
+<text x="1762" y="-112" font-size="22" fill="#1e1e1e" font-weight="normal">Every file takes effect exactly once.</text>
+<text x="1762" y="-74" font-size="22" fill="#1e1e1e" font-weight="normal">Nothing lost, nothing doubled, never half a file.</text>
+<text x="1762" y="-36" font-size="22" fill="#1e1e1e" font-weight="normal">It recovers from failures by itself.</text>
+</g><g id="model">
+<text x="1280" y="-234.6" font-size="44" fill="#1e1e1e" text-anchor="middle" font-weight="bold">Designing Snowpipe: S3 to Database Load System</text>
+<text x="30" y="1419.8" font-size="28" fill="#1971c2" text-anchor="start" font-weight="bold">DATA MODEL</text>
+<text x="260" y="1417.95" font-size="17" fill="#495057" text-anchor="start" font-weight="normal">PK primary key   UQ unique together   FK foreign key   IX index</text>
+<rect x="30" y="1440" width="1540" height="350" rx="10" fill="#e6fcf5" stroke="#0ca678" stroke-width="2" stroke-dasharray="9 7"/>
+<text x="50" y="1468.3" font-size="18" fill="#087f5b" text-anchor="start" font-weight="bold">FILE STATE DB (Postgres): what work exists, how far is it?</text>
+<rect x="60" y="1485" width="400" height="234" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="60" y="1485" width="400" height="40" rx="10" fill="#96f2d7" stroke="#1e1e1e" stroke-width="2"/>
+<text x="260.0" y="1512.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">pipelines</text>
+<text x="72" y="1552.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="108" y="1552.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">pipeline_id</text>
+<text x="108" y="1583.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">s3_prefix</text>
+<text x="448" y="1582.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">orders/</text>
+<text x="108" y="1614.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">target_table</text>
+<text x="448" y="1613.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">orders</text>
+<text x="108" y="1645.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">format</text>
+<text x="448" y="1644.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">CSV, Parquet</text>
+<text x="108" y="1676.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">max_bad_pct</text>
+<text x="448" y="1675.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">e.g. 1%</text>
+<text x="108" y="1707.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">paused</text>
+<text x="448" y="1706.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">true / false</text>
+<rect x="550" y="1485" width="430" height="296" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="550" y="1485" width="430" height="40" rx="10" fill="#96f2d7" stroke="#1e1e1e" stroke-width="2"/>
+<text x="765.0" y="1512.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">files</text>
+<text x="562" y="1552.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="598" y="1552.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">file_id</text>
+<text x="562" y="1583.25" font-size="15" fill="#e8590c" text-anchor="start" font-weight="bold">UQ</text>
+<text x="598" y="1583.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">pipeline_id</text>
+<text x="968" y="1582.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">also FK</text>
+<text x="562" y="1614.25" font-size="15" fill="#e8590c" text-anchor="start" font-weight="bold">UQ</text>
+<text x="598" y="1614.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">s3_key</text>
+<text x="968" y="1613.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">path</text>
+<text x="562" y="1645.25" font-size="15" fill="#e8590c" text-anchor="start" font-weight="bold">UQ</text>
+<text x="598" y="1645.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">version_id</text>
+<text x="968" y="1644.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">overwrite = new row</text>
+<text x="562" y="1676.25" font-size="15" fill="#7048e8" text-anchor="start" font-weight="bold">IX</text>
+<text x="598" y="1676.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">status</text>
+<text x="968" y="1675.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">REGISTERED..LOADED</text>
+<text x="562" y="1707.25" font-size="15" fill="#7048e8" text-anchor="start" font-weight="bold">IX</text>
+<text x="598" y="1707.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">updated_at</text>
+<text x="968" y="1706.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">find stuck files</text>
+<text x="598" y="1738.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">parts_total</text>
+<text x="968" y="1737.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">fixed at register</text>
+<text x="598" y="1769.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">parts_done</text>
+<text x="968" y="1768.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">counter</text>
+<rect x="1070" y="1485" width="470" height="234" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="1070" y="1485" width="470" height="40" rx="10" fill="#96f2d7" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1305.0" y="1512.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">parts</text>
+<text x="1082" y="1552.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="1118" y="1552.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">file_id</text>
+<text x="1528" y="1551.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">also FK</text>
+<text x="1082" y="1583.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="1118" y="1583.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">part_no</text>
+<text x="1528" y="1582.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">0, 1, 2, 3</text>
+<text x="1118" y="1614.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">byte_start</text>
+<text x="1528" y="1613.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">inclusive</text>
+<text x="1118" y="1645.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">byte_end</text>
+<text x="1528" y="1644.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">exclusive</text>
+<text x="1118" y="1676.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">status</text>
+<text x="1528" y="1675.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">PENDING &gt; DONE</text>
+<text x="1118" y="1707.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">winning_attempt</text>
+<text x="1528" y="1706.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">which staging rows count</text>
+<line x1="460" y1="1580" x2="548" y2="1580" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="504.0" y="1567.95" font-size="17" fill="#1971c2" text-anchor="middle" font-weight="bold">1 : N</text>
+<line x1="980" y1="1580" x2="1068" y2="1580" stroke="#1e1e1e" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="1024.0" y="1567.95" font-size="17" fill="#1971c2" text-anchor="middle" font-weight="bold">1 : N</text>
+<rect x="30" y="1820" width="1540" height="310" rx="10" fill="#f8f9fa" stroke="#868e96" stroke-width="2" stroke-dasharray="9 7"/>
+<text x="50" y="1848.3" font-size="18" fill="#495057" text-anchor="start" font-weight="bold">DESTINATION DATABASE: the data, and proof that it was loaded</text>
+<rect x="50" y="1865" width="365" height="172" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="50" y="1865" width="365" height="40" rx="10" fill="#c3fae8" stroke="#1e1e1e" stroke-width="2"/>
+<text x="232.5" y="1892.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">staging</text>
+<text x="62" y="1932.25" font-size="15" fill="#7048e8" text-anchor="start" font-weight="bold">IX</text>
+<text x="98" y="1932.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">file_id</text>
+<text x="62" y="1963.25" font-size="15" fill="#7048e8" text-anchor="start" font-weight="bold">IX</text>
+<text x="98" y="1963.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">part_no</text>
+<text x="62" y="1994.25" font-size="15" fill="#7048e8" text-anchor="start" font-weight="bold">IX</text>
+<text x="98" y="1994.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">attempt_id</text>
+<text x="403" y="1993.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">retry = new id</text>
+<text x="98" y="2025.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">order columns</text>
+<text x="403" y="2024.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">parsed row</text>
+<rect x="430" y="1865" width="355" height="203" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="430" y="1865" width="355" height="40" rx="10" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2"/>
+<text x="607.5" y="1892.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">loaded_files</text>
+<text x="442" y="1932.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="478" y="1932.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">pipeline_id</text>
+<text x="442" y="1963.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="478" y="1963.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">s3_key</text>
+<text x="442" y="1994.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="478" y="1994.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">version_id</text>
+<text x="478" y="2025.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">loaded_at</text>
+<text x="478" y="2056.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">row_count</text>
+<rect x="800" y="1865" width="365" height="203" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="800" y="1865" width="365" height="40" rx="10" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2"/>
+<text x="982.5" y="1892.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">orders (target)</text>
+<text x="812" y="1932.25" font-size="15" fill="#c92a2a" text-anchor="start" font-weight="bold">PK</text>
+<text x="848" y="1932.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="bold">order_id</text>
+<text x="1153" y="1931.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">MERGE key</text>
+<text x="848" y="1963.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">store_id</text>
+<text x="848" y="1994.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">amount</text>
+<text x="848" y="2025.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">updated_at</text>
+<text x="1153" y="2024.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">newer row wins</text>
+<text x="848" y="2056.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">source_file_id</text>
+<text x="1153" y="2055.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">trace back</text>
+<rect x="1180" y="1865" width="375" height="203" rx="10" fill="#ffffff" stroke="#1e1e1e" stroke-width="2"/>
+<rect x="1180" y="1865" width="375" height="40" rx="10" fill="#ffc9c9" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1367.5" y="1892.0" font-size="20" fill="#1e1e1e" text-anchor="middle" font-weight="bold">quarantine</text>
+<text x="1192" y="1932.25" font-size="15" fill="#7048e8" text-anchor="start" font-weight="bold">IX</text>
+<text x="1228" y="1932.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">file_id, part_no</text>
+<text x="1228" y="1963.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">attempt_id</text>
+<text x="1228" y="1994.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">byte_offset</text>
+<text x="1543" y="1993.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">where it was</text>
+<text x="1228" y="2025.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">raw_line</text>
+<text x="1228" y="2056.95" font-size="17" fill="#1e1e1e" text-anchor="start" font-weight="normal">reason</text>
+<text x="1543" y="2055.9" font-size="14" fill="#495057" text-anchor="end" font-weight="normal">amount = abc</text>
+<rect x="1600" y="1440" width="930" height="350" rx="10" fill="#fff9db" stroke="#f08c00" stroke-width="2"/>
+<text x="1625" y="1475.7" font-size="22" fill="#d9480f" text-anchor="start" font-weight="bold">HOW SPLITTING WORKS (1 GB file)</text>
+<rect x="1625" y="1495" width="220" height="50" rx="0" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1735" y="1525.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">part 0: 256 MB</text>
+<rect x="1845" y="1495" width="220" height="50" rx="0" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="1955" y="1525.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">part 1: 256 MB</text>
+<rect x="2065" y="1495" width="220" height="50" rx="0" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="2175" y="1525.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">part 2: 256 MB</text>
+<rect x="2285" y="1495" width="220" height="50" rx="0" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text x="2395" y="1525.95" font-size="17" fill="#1e1e1e" text-anchor="middle" font-weight="bold">part 3: 256 MB</text>
+<text x="1625" y="1583.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="normal">1  Ingest inserts 1 files row + 4 parts rows in one transaction.</text>
+<text x="1625" y="1619.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="normal">2  Each worker reads only its own byte range.</text>
+<text x="1625" y="1655.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="normal">3  A CSV row belongs to the part where it starts.</text>
+<text x="1625" y="1691.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="normal">4  Finish: PENDING &gt; DONE, and parts_done + 1, in one transaction.</text>
+<text x="1625" y="1727.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="normal">5  Whoever makes it 4 / 4 sends PUBLISH.</text>
+<text x="1625" y="1763.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="normal">6  Cannot split: gzip CSV, or newlines inside quotes. Use 1 part.</text>
+<rect x="1600" y="1820" width="930" height="310" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="1625" y="1855.7" font-size="22" fill="#1971c2" text-anchor="start" font-weight="bold">WHY THESE KEYS (access patterns)</text>
+<text x="1625" y="1899.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="bold">Register once</text>
+<text x="1900" y="1899.3" font-size="18" fill="#343a40" text-anchor="start" font-weight="normal">UNIQUE pipeline_id + s3_key + version_id</text>
+<text x="1625" y="1938.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="bold">Finish a part once</text>
+<text x="1900" y="1938.3" font-size="18" fill="#343a40" text-anchor="start" font-weight="normal">PK file_id + part_no, only if PENDING</text>
+<text x="1625" y="1977.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="bold">Find stuck files</text>
+<text x="1900" y="1977.3" font-size="18" fill="#343a40" text-anchor="start" font-weight="normal">INDEX status + updated_at</text>
+<text x="1625" y="2016.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="bold">Ignore failed attempts</text>
+<text x="1900" y="2016.3" font-size="18" fill="#343a40" text-anchor="start" font-weight="normal">staging.attempt_id = winning_attempt</text>
+<text x="1625" y="2055.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="bold">Publish once</text>
+<text x="1900" y="2055.3" font-size="18" fill="#343a40" text-anchor="start" font-weight="normal">PK on loaded_files, same tx as MERGE</text>
+<text x="1625" y="2094.65" font-size="19" fill="#1e1e1e" text-anchor="start" font-weight="bold">Upsert an order</text>
+<text x="1900" y="2094.3" font-size="18" fill="#343a40" text-anchor="start" font-weight="normal">PK order_id, keep newer updated_at</text>
+</g></svg></figure></main></html>
