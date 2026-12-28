@@ -4,10 +4,10 @@
   "window": "2025-12-15 — 2026-12-15",
   "role": "SWE（Mid + Senior）；DS/MLE 排除",
   "p1_index": 157,
-  "p1_read": 105,
-  "sd_recent_threads": 22,
-  "source_count": 107,
-  "in_scope_count": 62,
+  "p1_read": 106,
+  "sd_recent_threads": 23,
+  "source_count": 109,
+  "in_scope_count": 64,
   "topic_count": 39,
   "focus_count": 25,
   "phone_count": 25,
@@ -837,7 +837,7 @@
     "数据质量",
     "治理 / 权限"
    ],
-   "summary": "按 HM 聊天的描述（大量 data pipeline、ingestion、automation，用 Snowpark 跑类似 Spark 的处理）整理的预测题，不是面经：设计一个管道，把成千上万个客户账号的遥测（查询历史、warehouse 计量、登录 / 权限事件、报错）和内部来源（工单、CRM）持续灌进来，清洗、关联成统一的、受治理的数据模型（DDM），上面跑 HealthCheck 之类的自动检查和分析，输出给 SE / TAM / 客户。",
+   "summary": "按 HM 聊天的描述（大量 data pipeline、ingestion、automation，用 Snowpark 跑类似 Spark 的处理）整理的预测题，不是面经：真实考题里最接近的两道：2026-10 电面“S3 → 数据库加载系统”，以及 2026-06 Data Engineer 岗第二轮“设计一个把多个 SaaS 应用来源统一到一个分析层的数据平台”（和 CX 组的 DDM 数据底座几乎是同一件事）。题面：设计一个管道，把成千上万个客户账号的遥测（查询历史、warehouse 计量、登录 / 权限事件、报错）和内部来源（工单、CRM）持续灌进来，清洗、关联成统一的、受治理的数据模型（DDM），上面跑 HealthCheck 之类的自动检查和分析，输出给 SE / TAM / 客户。",
    "drill": "分层讲：①来源和接入：文件批量（S3 → Snowpipe / COPY）、事件流（Kafka / Snowpipe Streaming）、API 拉取（限流、分页、断点续传）；每条数据带来源、批次 ID、事件时间、接入时间。②原始层（raw / bronze）只追加、保留原样，方便重放。③转换层（Snowpark DataFrame 或 Dynamic Tables）：去重（业务键 + 事件 ID）、标准化、关联账号维表，按 event time 增量处理，迟到数据用 watermark 或重算最近 N 天的分区。④服务层（DDM）：统一实体（account、warehouse、user），定义清楚口径；行级权限 / 脱敏（客户数据敏感）。⑤编排：Tasks / Airflow 式 DAG，每步幂等（MERGE 而不是 INSERT），失败只重跑失败的分区，支持按日期回填。⑥数据质量：行数 / 空值 / 新鲜度检查，不合格就阻断下游并告警；schema 变更（新增列兼容、破坏性变更走版本）。⑦规模和成本：按账号 / 日期分区和聚簇，warehouse 大小按负载调，增量而不是全量。⑧可观测：每个管道的延迟、新鲜度、失败率看板（你在 CX Automation 做过的按平台拆指标，在这里就是按来源 / 按账号拆）。",
    "links": [
     {
@@ -879,6 +879,15 @@
    "follow": "自己准备的追问（不是面经）：同一批文件被投递两次怎么办？上游 schema 加了一列 / 改了类型？某个大客户数据量是别人的 1000 倍？昨天的转换逻辑有 bug，要重算过去 90 天怎么做、成本多少？下游 HealthCheck 读到半成品数据怎么办（原子发布 / 快照）？客户数据权限怎么隔离？",
    "sources": [
     {
+     "id": "https://www.1point3acres.com/interview/guides/snowflake-interview-trend-2026q4",
+     "kind": "1Point3Acres 趋势报告",
+     "date": "2026-12",
+     "url": "https://www.1point3acres.com/interview/guides/snowflake-interview-trend-2026q4",
+     "title": "Snowflake 2026 Q4 趋势：SD 题库扩张，新增 Crawler、Audit Log、Jira AI、S3 bulk load、Cluster Control Plane",
+     "track": "SWE",
+     "stage": "汇总"
+    },
+    {
      "id": "1194207",
      "kind": "1p3a",
      "date": "2026-10-23",
@@ -886,11 +895,20 @@
      "title": "雪花全套：load data 系统，S3 → 数据库（最接近的真实考题）",
      "track": "SWE",
      "stage": "电面 SD"
+    },
+    {
+     "id": "1180631",
+     "kind": "1p3a",
+     "date": "2026-06-18",
+     "url": "https://www.1point3acres.com/bbs/thread-1180631-1-1.html",
+     "title": "Snowflake - Data Engineer 挂经：设计一个把多个 SaaS 应用数据统一到一个分析层的数据平台（Data Engineer 岗）",
+     "track": "Data Engineer",
+     "stage": "技术面 · 数据建模 / 管道设计"
     }
    ],
    "match": "练习扩展（按 HM 描述整理）",
    "evidence": "team",
-   "count": 1,
+   "count": 2,
    "latest": "2026-10-23",
    "team": "cx",
    "ask": [
@@ -1699,7 +1717,7 @@
    "patterns": [
     "题库"
    ],
-   "summary": "Hack2Hire Snowflake 公司页：News Feed、Stock Trading Platform、S3-like Object Storage、Distributed Rate Limiter；Hello Interview 社区 Snowflake 标签：Google Photos（3 人，2026-09）、Feature Flag Service（3 人，2026-08）、Cloud Data Warehouse like Snowflake（1 人，2026-08）；PracHub：Control Plane 管理集群、Photo Album 等；2026-12 汇总帖还提到分布式文件系统（GFS）、CI/CD 分布式构建调度。Hack2Hire 的 Last Reported 是跨公司的，不能当 Snowflake 最近问过的证据。",
+   "summary": "Hack2Hire Snowflake 公司页：News Feed、Stock Trading Platform、S3-like Object Storage、Distributed Rate Limiter；Hello Interview 社区 Snowflake 标签：Google Photos（3 人，2026-09）、Feature Flag Service（3 人，2026-08）、Cloud Data Warehouse like Snowflake（1 人，2026-08）；Cloud Cluster Control Plane + 主机健康监控（1Point3Acres 2026 Q4 趋势报告列为 2026-09 的一手报告，原帖未找到）；PracHub：Photo Album 等；2026-12 汇总帖还提到分布式文件系统（GFS）、CI/CD 分布式构建调度。Hack2Hire 的 Last Reported 是跨公司的，不能当 Snowflake 最近问过的证据。",
    "drill": "时间够再看。和 Billing 相关的是 Object Storage（存储计费）。",
    "links": [
     {
@@ -2716,6 +2734,20 @@
    "note": ""
   },
   {
+   "id": "https://www.1point3acres.com/interview/guides/snowflake-interview-trend-2026q4",
+   "kind": "1Point3Acres 趋势报告",
+   "date": "2026-12",
+   "url": "https://www.1point3acres.com/interview/guides/snowflake-interview-trend-2026q4",
+   "title": "Snowflake 2026 Q4 趋势：SD 题库扩张，新增 Crawler、Audit Log、Jira AI、S3 bulk load、Cluster Control Plane",
+   "track": "SWE",
+   "stage": "汇总",
+   "topics": [
+    "sd-telemetry-pipeline"
+   ],
+   "inScope": true,
+   "note": ""
+  },
+  {
    "id": "1198865",
    "kind": "1p3a",
    "date": "2026-11-30",
@@ -3420,6 +3452,20 @@
    "stage": "Onsite SD",
    "topics": [
     "sd-open"
+   ],
+   "inScope": true,
+   "note": ""
+  },
+  {
+   "id": "1180631",
+   "kind": "1p3a",
+   "date": "2026-06-18",
+   "url": "https://www.1point3acres.com/bbs/thread-1180631-1-1.html",
+   "title": "Snowflake - Data Engineer 挂经：设计一个把多个 SaaS 应用数据统一到一个分析层的数据平台（Data Engineer 岗）",
+   "track": "Data Engineer",
+   "stage": "技术面 · 数据建模 / 管道设计",
+   "topics": [
+    "sd-telemetry-pipeline"
    ],
    "inScope": true,
    "note": ""
