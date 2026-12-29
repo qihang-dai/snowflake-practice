@@ -1041,7 +1041,7 @@
     {
      "title": "我的完整设计 · Designing a Job Scheduler",
      "url": "job-scheduler.html",
-     "note": "先把单个 job 的版本讲透，再加依赖"
+     "note": "已包含 DAG：依赖表、parents_left、失败续跑、回填"
     },
     {
      "title": "Hello Interview · Job Scheduler",
