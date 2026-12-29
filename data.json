@@ -329,6 +329,11 @@
    "drill": "2026-08 那位楼主按 Hello Interview 的标准答案讲，反馈是“没什么亮点，面试官希望说出点不一样的东西”。所以标准架构（Job 表 + 按时间分区的 Execution 表 + 调度器扫描 → 队列 → worker）讲快一点，把时间留给深挖：pause / resume 的语义（暂停时错过的触发要补吗？）、同一触发不重复执行（幂等键 = job_id + scheduled_time）、调度器自身的高可用和分片（谁负责扫哪段）、长任务心跳和超时重试、cron 下次触发时间的计算和时区 / 夏令时、任务依赖（DAG）。",
    "links": [
     {
+     "title": "我的完整设计 · Designing a Job Scheduler",
+     "url": "job-scheduler.html",
+     "note": "流程图、pause / resume、故障处理、追问自测"
+    },
+    {
      "title": "Hello Interview · Job Scheduler",
      "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/job-scheduler",
      "note": "标准答案，先过一遍，再准备“不一样的东西”"
@@ -1033,6 +1038,11 @@
    "summary": "Job Scheduler 是近一年 Snowflake 报告最多的 SD（5 篇），而 CX 组做的是 pipeline 自动化，所以很可能被问到带依赖的版本：像 Airflow / Snowflake Tasks DAG 那样，管理成百上千个有依赖关系的数据任务，按时间分区运行，支持失败重试、只重跑失败的部分、按日期回填、超时和 SLA 告警。",
    "drill": "在 Job Scheduler 标准答案上加：①DAG 模型：任务 + 依赖边 + 每次运行的分区（比如日期）；一个任务实例 = (task, partition)。②调度：上游分区完成才触发下游（事件驱动 vs 轮询）。③幂等：每个任务对同一分区重跑结果一致（覆盖写 / MERGE），这样重试和回填才安全。④回填：对一段日期批量生成实例，限并发，避免压垮 warehouse。⑤失败：重试 + 退避，超过次数标失败并阻断下游、告警；支持从失败点继续。⑥SLA：预期完成时间没完成就告警，关键路径分析。⑦状态存储和调度器高可用（和 Job Scheduler 卡一样）。",
    "links": [
+    {
+     "title": "我的完整设计 · Designing a Job Scheduler",
+     "url": "job-scheduler.html",
+     "note": "先把单个 job 的版本讲透，再加依赖"
+    },
     {
      "title": "Hello Interview · Job Scheduler",
      "url": "https://www.hellointerview.com/learn/system-design/problem-breakdowns/job-scheduler",
