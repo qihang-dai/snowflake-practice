@@ -630,6 +630,11 @@
    "drill": "按失败场景组织答案：①enqueue 时客户端超时不知道成功没有 → 客户端带幂等键重试，服务端去重；②服务端写入后、回 ack 前崩溃 → 先写持久化日志（复制到多数副本）再 ack；③消费者拿到消息后崩溃 → visibility timeout，到期重新可见，消费者处理完显式 ack（至少一次），需要“恰好一次”就让消费端幂等；④毒消息反复失败 → 重试次数上限 + DLQ。再讲顺序（分区内有序 vs 全局无序）、存储（追加日志 + 分段 + 冷数据转对象存储）、多租户（按租户配额限流、计量每个租户的请求量和存储量用于计费）。",
    "links": [
     {
+     "title": "我的完整设计 · Distributed Message Queue",
+     "url": "message-queue.html",
+     "note": "从零讲起：Java 热身、每一步断了怎么办、换 leader、多租户"
+    },
+    {
      "title": "PracHub · From an In-Memory Message Queue to a Multi-Tenant Cloud Queue Service",
      "url": "https://prachub.com/interview-questions/from-an-in-memory-message-queue-to-a-multi-tenant-cloud-queu",
      "note": "题库重写版，和原帖 / 汇总帖描述一致"
