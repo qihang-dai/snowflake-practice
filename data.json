@@ -233,8 +233,13 @@
     "高 QPS"
    ],
    "summary": "2026-12（10 小时前）最新一篇电面：SD“类似 quota service，是 Hack2Hire 上的高频题”，楼主准备了但没答好，猜测挂在这轮，说雪花“对 system design 要求挺高，要很深刻理解各种 failure / scalability”。更完整的原帖（2025-07 SD，允许查资料和用 AI）：像 Google Drive 和 Google Photos 共用 100G，每个用户一个全局配额；能消耗和释放配额，可选查询；任何时刻不能透支（不是“最终不透支”）；高一致、高可用；上游 QPS 百万级。楼主只讲完 high level 就到时间，挂。Hack2Hire、PracHub（shared user quota never overdraws / multi-tenant quota）和 Hello Interview 社区（Quota Manager for LinkedIn APIs，5 人报告，最近 2026-06）都收录了。和 Billing 组的预算 / 限额最接近。",
-   "drill": "核心取舍是“绝不透支”带来的强一致：每个用户的配额是一行，消耗用条件更新（UPDATE … SET used = used + x WHERE used + x <= limit）或单 leader 分片串行化；百万 QPS 靠按 user 分片，而不是缓存。讲 reserve → commit / release 两阶段：先预留（带 TTL），上游操作成功后确认，超时自动释放。热点用户怎么办（本地预分配一小块额度 / token lease，但要说明这会让“绝不透支”变成“最多多出 lease 大小”，需要面试官同意）。时间分配：前 10 分钟需求，35 分钟 high level + 一致性，剩下讲故障和扩展，别像楼主那样只讲完 high level。",
+   "drill": "核心取舍是“绝不透支”带来的强一致：每个用户的配额是一行，消耗用条件更新（UPDATE … SET used = used + x WHERE used + x <= limit）或单 leader 分片串行化；百万 QPS 靠按 user 分片，而不是缓存。讲 reserve → commit / release 两阶段：先预留（带 TTL），上游操作成功后确认，超时自动释放。热点用户怎么办（把额度预先拆成几小块，领走时就从总额里扣掉，所以仍然不会透支；代价是某一块先用完时可能误拒，要能再平衡）。时间分配：前 10 分钟需求，35 分钟 high level + 一致性，剩下讲故障和扩展，别像楼主那样只讲完 high level。",
    "links": [
+    {
+     "title": "我的完整设计 · Quota Service",
+     "url": "quota.html",
+     "note": "从零讲起：预留 / 确认 / 过期、每一步断了怎么办、Hack2Hire 术语对照"
+    },
     {
      "title": "Hack2Hire · Design Quota Service",
      "url": "https://hack2hire.com/question-bank/companies/snowflake/system-design/69d850f4c4c1bc791ee230c5",
